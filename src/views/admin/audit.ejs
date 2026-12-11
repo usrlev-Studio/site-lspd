@@ -1,0 +1,21 @@
+<h1>Journal d'audit</h1>
+<p><a href="/admin">« Administration</a></p>
+<% if (!pager.items.length) { %><div class="card empty">Aucune entrée.</div><% } else { %>
+<div class="card audit-card">
+  <table class="audit-table">
+    <thead><tr><th scope="col">Date</th><th scope="col">Auteur</th><th scope="col">Action</th><th scope="col">Cible</th><th scope="col">IP</th></tr></thead>
+    <tbody>
+      <% pager.items.forEach((e) => { %>
+      <tr class="audit-row">
+        <td class="mono"><%= new Date(e.created_at).toLocaleString('fr-FR') %></td>
+        <td><%= e.actor_first_name ? `${e.actor_first_name} ${e.actor_last_name}` : '—' %></td>
+        <td><%= actionLabel(e.action) %></td>
+        <td class="mono"><%= e.target || '—' %></td>
+        <td class="mono"><%= e.ip || '—' %></td>
+      </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>
+<% } %>
+<%- include('../partials/pager') %>

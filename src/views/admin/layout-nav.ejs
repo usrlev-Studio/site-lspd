@@ -5,6 +5,7 @@
     { perm: 'pages.manage', href: '/admin/documents', label: 'Documents', hint: 'Miranda, codes radio et autres documents' },
     { perm: 'users.manage', href: '/admin/comptes', label: 'Comptes', hint: 'Agents, grades et accès' },
     { perm: 'ranks.manage', href: '/admin/grades', label: 'Grades', hint: 'Hiérarchie et permissions des grades' },
+    { perm: 'audit.view', href: '/admin/journal', label: 'Journal', hint: 'Historique des actions sensibles' },
   ].filter((s) => can(s.perm));
 %>
 <nav class="admin-nav" aria-label="Administration">

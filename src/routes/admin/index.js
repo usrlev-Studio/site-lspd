@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { requirePermission } from '../../authz/middleware.js';
 import { announcementRoutes } from './announcements.js';
+import { auditRoutes } from './audit.js';
 import { pageRoutes } from './pages.js';
 import { rankRoutes } from './ranks.js';
 import { userRoutes } from './users.js';
@@ -14,5 +15,6 @@ export function adminRoutes() {
   router.use('/admin', pageRoutes());
   router.use('/admin', userRoutes());
   router.use('/admin', rankRoutes());
+  router.use('/admin', auditRoutes());
   return router;
 }

@@ -25,3 +25,4 @@ CREATE TABLE audit_log (id INTEGER PRIMARY KEY, actor_id INTEGER REFERENCES user
   target TEXT, details TEXT, ip TEXT, created_at INTEGER NOT NULL);
 CREATE INDEX idx_sessions_user ON sessions(user_id);
 CREATE INDEX idx_ann_vis_date ON announcements(visibility, created_at DESC);
+CREATE INDEX idx_audit_date ON audit_log(created_at DESC, id DESC);
