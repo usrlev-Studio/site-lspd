@@ -20,3 +20,15 @@ export function enforceAccountGates(req, res, next) {
   }
   return next();
 }
+
+export const requirePermission = (perm) => (req, res, next) => {
+  if (!req.user) return res.redirect('/connexion');
+  if (!hasPermission(req.user, perm)) return res.page('errors/403', { title: 'Accès refusé' }, 403);
+  return next();
+};
+
+// Expose can(perm) à toutes les vues et gestionnaires (faux sans utilisateur).
+export function exposePermissions(req, res, next) {
+  res.locals.can = (perm) => hasPermission(req.user, perm);
+  next();
+}

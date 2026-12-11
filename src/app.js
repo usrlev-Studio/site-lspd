@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { pageRenderer } from './render.js';
 import { sessionMiddleware } from './auth/sessions.js';
 import { csrfProtection } from './auth/csrf.js';
-import { enforceAccountGates } from './authz/middleware.js';
+import { enforceAccountGates, exposePermissions } from './authz/middleware.js';
 import { createLimiter } from './auth/rateLimit.js';
 import { authRoutes } from './auth/routes.js';
 import { agentRoutes } from './routes/agent.js';
@@ -40,6 +40,7 @@ export function createApp({ db, config, routes }) {
   app.use(express.static(fileURLToPath(new URL('../public', import.meta.url))));
 
   app.use(sessionMiddleware({ db, config }));
+  app.use(exposePermissions);
   app.use(csrfProtection);
   app.use(enforceAccountGates);
 
