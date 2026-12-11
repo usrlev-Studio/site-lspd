@@ -122,8 +122,8 @@ main.container { flex: 1; padding-top: 2rem; padding-bottom: 2rem; }
 .form-card fieldset.permissions legend { padding: 0; font-family: var(--mono); font-size: 0.8rem; color: var(--muted); }
 
 .flash { margin: 0 0 1.25rem; padding: 0.7rem 1rem; border: 1px solid var(--border); border-left-width: 4px; border-radius: 4px; background: var(--card); }
-.flash-success { border-color: var(--ok); }
-.flash-error { border-color: var(--danger); color: #ffb4b4; }
+.flash-success { border-left-color: var(--ok); }
+.flash-error { border-left-color: var(--danger); color: #ffb4b4; }
 .menu-toggle, .menu-button { display: none; }
 .nav a:focus-visible, .link-button:focus-visible, .button:focus-visible, .menu-toggle:focus-visible + .menu-button {
   outline: 2px solid var(--accent); outline-offset: 2px; }

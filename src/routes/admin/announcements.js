@@ -97,12 +97,12 @@ export function announcementRoutes() {
         logAudit(db, { actorId: req.user.id, action: 'announcement.create', target: `announcement:${newId}`,
           details: data.title, ip: req.ip });
       })();
-      setFlash(req, 'success', 'Annonce publiée.');
-      return res.redirect('/admin/annonces');
     } catch (err) {
       if (image.filename) await discardFile(config.uploadsDir, image.filename);
       throw err;
     }
+    setFlash(req, 'success', 'Annonce publiée.');
+    return res.redirect('/admin/annonces');
   });
 
   router.get('/annonces/:id/modifier', loadEditable, (req, res) => renderForm(res, {

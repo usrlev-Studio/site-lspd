@@ -100,7 +100,9 @@ test('Sergeant : première connexion, mot de passe changé, hiérarchie, documen
   await expect(page.getByRole('heading', { name: 'Hiérarchie' })).toBeVisible();
   await expect(page.getByText('Sam Sergeant')).toBeVisible();
 
-  await page.goto('/agent/documents');
+  await page.goto('/agent');
+  await page.getByRole('link', { name: 'Documents' }).click();
+  await expect(page).toHaveURL(/[/]agent[/]documents$/);
   await page.getByRole('link', { name: 'Droits Miranda' }).click();
   await expect(page.getByRole('heading', { name: 'Droits Miranda' })).toBeVisible();
   expect((await page.request.get('/admin')).status()).toBe(403);

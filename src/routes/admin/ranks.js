@@ -116,15 +116,14 @@ export function rankRoutes() {
       const removed = fresh.permissions.filter((p) => !next.includes(p));
       const changes = [fresh.name !== name.data && `nom ${fresh.name} → ${name.data}`, added.length && `+${added.join(', +')}`,
         removed.length && `-${removed.join(', -')}`].filter(Boolean).join(' ; ');
-      if (changes) {
-        updateRank(db, fresh.id, { name: name.data, permissions: next });
-        auditRank(req, 'rank.update', fresh.id, `${name.data} : ${changes}`);
-      }
+      if (!changes) return { unchanged: true };
+      updateRank(db, fresh.id, { name: name.data, permissions: next });
+      auditRank(req, 'rank.update', fresh.id, `${name.data} : ${changes}`);
       return {};
     })();
     if (outcome.status) return deny(res, outcome.status);
     if (outcome.errors) return renderForm(req, res, { values, errors: outcome.errors, target: req.rank, action }, 400);
-    setFlash(req, 'success', 'Grade modifié.');
+    setFlash(req, 'success', outcome.unchanged ? 'Aucune modification.' : 'Grade modifié.');
     return res.redirect('/admin/grades');
   });
 
@@ -136,10 +135,14 @@ export function rankRoutes() {
         if (!fresh) return 404;
         const other = neighborRank(db, fresh, direction);
         if (!canManageRank(req.user, fresh) || (other && !canManageRank(req.user, other))) return 403;
-        if (other && moveRank(db, fresh.id, direction)) auditRank(req, 'rank.move', fresh.id, `${fresh.name} ↔ ${other.name}`);
+        if (!other || !moveRank(db, fresh.id, direction)) return -1;
+        auditRank(req, 'rank.move', fresh.id, `${fresh.name} ↔ ${other.name}`);
         return 0;
       })();
-      return status ? deny(res, status) : res.redirect('/admin/grades');
+      if (status > 0) return deny(res, status);
+      if (status < 0) setFlash(req, 'error', 'Déplacement impossible.');
+      else setFlash(req, 'success', 'Grade déplacé.');
+      return res.redirect('/admin/grades');
     });
   }
 
