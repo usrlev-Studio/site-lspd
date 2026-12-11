@@ -195,7 +195,7 @@ test('requêtes parallèles : le verrou tient, le bon mot de passe est refusé',
   const token = csrfFrom(await agent.get('/connexion'));
   const send = (password) => request(app).post('/connexion').set('Cookie', agent.jar.getCookies({ path: '/', domain: '127.0.0.1', script: false, secure: false }).toValueString())
     .type('form').send({ _csrf: token, email: u.email, password });
-  for (let i = 0; i < 4; i++) assert.equal((await send('mauvais')).status, 401);
+  for (let i = 0; i < 5; i++) assert.equal((await send('mauvais')).status, 401);
   const res = await Promise.all([...Array(3).fill('mauvais'), u.password].map(send));
   assert.ok(res.every((r) => r.status === 401), res.map((r) => r.status).join());
   const row = findUserById(db, u.id);

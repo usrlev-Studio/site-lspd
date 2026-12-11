@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomInt } from 'node:crypto';
-import { generateSecret, generateURI, verify } from 'otplib';
+import { generateSecret, generateURI, verifySync } from 'otplib';
 import QRCode from 'qrcode';
 import { findUserById } from '../models/users.js';
 
@@ -39,12 +39,12 @@ export async function describeSecret(email, secret) {
 export const generateTotpSetup = (email) => describeSecret(email, generateSecret());
 
 // Renvoie le pas de temps du code s'il est valide et postérieur à afterStep, sinon null.
-async function matchStep(secret, code, afterStep) {
+function matchStep(secret, code, afterStep) {
   if (!TOTP_RE.test(code)) return null;
   const options = { secret, token: code, epochTolerance: TOLERANCE_SECONDS };
   if (afterStep !== null) options.afterTimeStep = afterStep;
   try {
-    const result = await verify(options);
+    const result = verifySync(options);
     return result.valid ? result.timeStep : null;
   } catch {
     return null;
@@ -52,7 +52,7 @@ async function matchStep(secret, code, afterStep) {
 }
 
 // Un pas déjà utilisé est refusé ; la mise à jour conditionnelle empêche aussi le rejeu en parallèle.
-export async function verifyTotp(db, user, code, key) {
+export function verifyTotp(db, user, code, key) {
   const row = findUserById(db, user.id);
   if (!row?.totp_secret_enc || typeof code !== 'string') return false;
   let secret;
@@ -61,14 +61,14 @@ export async function verifyTotp(db, user, code, key) {
   } catch {
     return false;
   }
-  const step = await matchStep(secret, code, row.totp_last_step);
+  const step = matchStep(secret, code, row.totp_last_step);
   if (step === null) return false;
   return db.prepare(`UPDATE users SET totp_last_step = ? WHERE id = ? AND (totp_last_step IS NULL OR totp_last_step < ?)`)
     .run(step, user.id, step).changes === 1;
 }
 
 // Active la 2FA si `code` est valide pour le secret en attente (chiffré) ; mémorise le pas déjà consommé.
-export async function enableTotp(db, userId, pendingEnc, code, key) {
+export function enableTotp(db, userId, pendingEnc, code, key) {
   if (typeof code !== 'string') return false;
   let secret;
   try {
@@ -76,7 +76,7 @@ export async function enableTotp(db, userId, pendingEnc, code, key) {
   } catch {
     return false;
   }
-  const step = await matchStep(secret, code, null);
+  const step = matchStep(secret, code, null);
   if (step === null) return false;
   db.prepare('UPDATE users SET totp_secret_enc = ?, totp_last_step = ?, updated_at = ? WHERE id = ?')
     .run(pendingEnc, step, Date.now(), userId);
@@ -117,7 +117,7 @@ export function useBackupCode(db, userId, code) {
 
 // Second facteur de connexion : code TOTP à 6 chiffres, sinon code de secours.
 export function verifySecondFactor(db, user, code, key) {
-  if (typeof code !== 'string' || code.length > MAX_CODE_LENGTH) return Promise.resolve(false);
+  if (typeof code !== 'string' || code.length > MAX_CODE_LENGTH) return false;
   const trimmed = code.replace(/\s/g, '');
-  return TOTP_RE.test(trimmed) ? verifyTotp(db, user, trimmed, key) : Promise.resolve(useBackupCode(db, user.id, code));
+  return TOTP_RE.test(trimmed) ? verifyTotp(db, user, trimmed, key) : useBackupCode(db, user.id, code);
 }

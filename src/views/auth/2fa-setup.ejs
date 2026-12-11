@@ -14,6 +14,8 @@
   <% if (locals.error) { %><p class="form-error" role="alert"><%= error %></p><% } %>
   <form method="post" action="/compte/2fa/activer">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <label for="password">Mot de passe actuel</label>
+    <input id="password" name="password" type="password" maxlength="128" autocomplete="current-password" required>
     <label for="code">Code à 6 chiffres</label>
     <input id="code" name="code" type="text" inputmode="numeric" maxlength="8" autocomplete="one-time-code" spellcheck="false" required autofocus>
     <button type="submit" class="button">Activer</button>

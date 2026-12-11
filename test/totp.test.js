@@ -199,3 +199,27 @@ test('sans sessionMiddleware monté, startSession/destroySession ne plantent pas
   destroySession(req, res);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM sessions').get().n, 0);
 });
+
+test('fenêtre TOTP : pas ±1 accepté, ±2 refusé', async () => {
+  const { db, config } = makeApp();
+  for (const [offset, expected] of [[1, true], [-1, true], [2, false], [-2, false]]) {
+    const u = await createTestUser(db);
+    const secret = enrollTotp(db, config, u.id);
+    assert.equal(verifyTotp(db, u, totpCode(secret, offset), config.totpKey), expected, String(offset));
+  }
+});
+
+test('reconnexion avec le bon mot de passe : ne remet pas à zéro le verrou 2FA', async () => {
+  const { app, db, config } = makeApp();
+  const u = await createTestUser(db);
+  const secret = enrollTotp(db, config, u.id);
+  let agent = await loginToPending(app, u);
+  for (let i = 0; i < 4; i++) assert.equal((await post2fa(agent, '000000')).status, 401);
+  agent = await loginToPending(app, u);
+  assert.equal(findUserById(db, u.id).failed_logins, 4);
+  assert.equal(findUserById(db, u.id).locked_until, null);
+  for (let i = 0; i < 4; i++) assert.equal((await post2fa(agent, '000000')).status, 401);
+  assert.ok(findUserById(db, u.id).locked_until > Date.now());
+  assert.equal((await post2fa(agent, totpCode(secret))).status, 401);
+  assert.equal(sessionState(db), 'pending_2fa');
+});

@@ -55,6 +55,7 @@ export function sessionMiddleware({ db, config }) {
       if (row.state === 'authenticated') {
         req.user = user;
         res.locals.user = user;
+        res.set('Cache-Control', 'no-store');
         if (now - row.last_seen_at > TOUCH_INTERVAL_MS) touch.run(now, row.id_hash);
       }
     }

@@ -9,7 +9,7 @@ import { createApp } from '../src/app.js';
 import { hashPassword } from '../src/auth/passwords.js';
 import { createUser } from '../src/models/users.js';
 import { findRankByName } from '../src/models/ranks.js';
-import { generate, generateSecret } from 'otplib';
+import { generateSync, generateSecret } from 'otplib';
 import { encryptSecret } from '../src/auth/totp.js';
 
 export function makeApp({ routes, env = {} } = {}) {
@@ -58,4 +58,4 @@ export function enrollTotp(db, config, userId) {
 }
 
 // Code TOTP valide `stepOffset` pas (30 s) avant/après maintenant.
-export const totpCode = (secret, stepOffset = 0) => generate({ secret, epoch: Math.floor(Date.now() / 1000) + 30 * stepOffset });
+export const totpCode = (secret, stepOffset = 0) => generateSync({ secret, epoch: Math.floor(Date.now() / 1000) + 30 * stepOffset });

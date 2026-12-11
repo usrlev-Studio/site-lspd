@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { verifyPassword, verifyDummy } from './passwords.js';
-import { reserveAttempt, confirmSuccess } from './lockout.js';
+import { reserveAttempt, confirmSuccess, releaseAttempt } from './lockout.js';
 import { startSession, destroySession } from './sessions.js';
 import { verifySecondFactor } from './totp.js';
 import { findUserByEmail, findUserById, loadSessionUser } from '../models/users.js';
@@ -26,7 +26,11 @@ async function checkCredentials(db, email, password, ip) {
     await verifyDummy(password);
     return null;
   }
-  if (await verifyPassword(user.password_hash, password) && confirmSuccess(db, user, reserved)) return user;
+  if (await verifyPassword(user.password_hash, password)) {
+    // Avec 2FA, le compteur n'est remis à zéro qu'après le second facteur.
+    const settled = user.totp_secret_enc ? releaseAttempt(db, user, reserved) : confirmSuccess(db, user, reserved);
+    if (settled) return user;
+  }
   logAudit(db, { actorId: user.id, action: 'auth.login_failed', ip });
   return null;
 }
@@ -71,7 +75,7 @@ export function authRoutes({ loginLimiter, twoFactorLimiter, pageLimiter }) {
       const { db, config } = req.app.locals;
       const user = findUserById(db, req.session.userId);
       const reserved = user?.active && user.totp_secret_enc ? reserveAttempt(db, user) : null;
-      const ok = reserved !== null && await verifySecondFactor(db, user, req.body?.code, config.totpKey)
+      const ok = reserved !== null && verifySecondFactor(db, user, req.body?.code, config.totpKey)
         && confirmSuccess(db, user, reserved);
       if (!ok) {
         logAudit(db, { actorId: user?.id ?? null, action: 'auth.2fa_failed', ip: req.ip });

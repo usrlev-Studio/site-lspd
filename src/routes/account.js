@@ -67,21 +67,21 @@ export function accountRoutes() {
     }
   });
 
-  // Le secret en attente (chiffré) vit dans la session jusqu'à la confirmation par un code valide.
-  const setupPage = async (req, res, pendingEnc, error, status = 200) => {
-    const { secret, qrDataUrl } = await describeSecret(req.user.email, decryptSecret(req.app.locals.config.totpKey, pendingEnc));
-    return res.page('auth/2fa-setup', { title: 'Activer la double authentification', secret, qrDataUrl, error }, status);
-  };
+  // Le secret en attente (chiffré) vit dans la session jusqu'à la confirmation par mot de passe + code valide.
+  const setupPage = (res, setup, error, status = 200) =>
+    res.page('auth/2fa-setup', { title: 'Activer la double authentification', secret: setup.secret,
+      qrDataUrl: setup.qrDataUrl, error }, status);
 
   router.get('/compte/2fa/activer', async (req, res, next) => {
     try {
+      const { config } = req.app.locals;
       if (req.user.totp_enabled) return res.redirect('/compte');
-      let pendingEnc = req.session.pendingTotpEnc;
-      if (!pendingEnc) {
-        pendingEnc = encryptSecret(req.app.locals.config.totpKey, (await generateTotpSetup(req.user.email)).secret);
-        setPendingTotp(req, pendingEnc);
+      if (req.session.pendingTotpEnc) {
+        return setupPage(res, await describeSecret(req.user.email, decryptSecret(config.totpKey, req.session.pendingTotpEnc)));
       }
-      return await setupPage(req, res, pendingEnc);
+      const setup = await generateTotpSetup(req.user.email);
+      setPendingTotp(req, encryptSecret(config.totpKey, setup.secret));
+      return setupPage(res, setup);
     } catch (err) {
       return next(err);
     }
@@ -92,11 +92,16 @@ export function accountRoutes() {
       const { db, config } = req.app.locals;
       const pendingEnc = req.session.pendingTotpEnc;
       if (req.user.totp_enabled || !pendingEnc) return res.redirect('/compte/2fa/activer');
-      if (!await enableTotp(db, req.user.id, pendingEnc, req.body?.code, config.totpKey)) {
-        return await setupPage(req, res, pendingEnc, 'Code invalide. Réessayez avec le code actuel de votre application.', 400);
-      }
-      setPendingTotp(req, null);
-      const codes = generateBackupCodes(db, req.user.id);
+      const retry = async (error, status) =>
+        setupPage(res, await describeSecret(req.user.email, decryptSecret(config.totpKey, pendingEnc)), error, status);
+      // Le mot de passe est exigé : une session volée ne suffit pas pour enrôler son propre TOTP.
+      if (!await checkOwnPassword(db, findUserById(db, req.user.id), req.body?.password)) return await retry(WRONG_PASSWORD, 401);
+      const codes = db.transaction(() => {
+        if (!enableTotp(db, req.user.id, pendingEnc, req.body?.code, config.totpKey)) return null;
+        setPendingTotp(req, null);
+        return generateBackupCodes(db, req.user.id);
+      })();
+      if (!codes) return await retry('Code invalide. Réessayez avec le code actuel de votre application.', 400);
       logAudit(db, { actorId: req.user.id, action: 'account.2fa_enabled', ip: req.ip });
       return res.page('auth/2fa-setup', { title: 'Double authentification activée', codes });
     } catch (err) {

@@ -33,20 +33,26 @@ test('activation 2FA : QR, mauvais code gardé en attente, bon code → codes de
   const admin = await createTestUser(db, { staff_role: 'admin' });
   const agent = await loginAs(app, admin);
   const page = await agent.get('/compte/2fa/activer');
+  assert.match(page.headers['cache-control'], /no-store/);
   assert.match(page.text, /<img class="qr" src="data:image\/png;base64,/);
   const pending = db.prepare('SELECT pending_totp_enc FROM sessions').get().pending_totp_enc;
   const secret = decryptSecret(config.totpKey, pending);
   assert.ok(page.text.includes(secret));
   assert.equal(findUserById(db, admin.id).totp_secret_enc, null);
 
-  const bad = await postForm(agent, '/compte/2fa/activer', '/compte/2fa/activer', { code: '000000' });
+  const bad = await postForm(agent, '/compte/2fa/activer', '/compte/2fa/activer', { password: admin.password, code: '000000' });
   assert.equal(bad.status, 400);
   assert.match(bad.text, /Code invalide/);
   assert.ok(bad.text.includes(secret));
   assert.equal(db.prepare('SELECT pending_totp_enc FROM sessions').get().pending_totp_enc, pending);
   assert.equal(findUserById(db, admin.id).totp_secret_enc, null);
 
-  const ok = await postForm(agent, '/compte/2fa/activer', '/compte/2fa/activer', { code: await totpCode(secret) });
+  const noPassword = await postForm(agent, '/compte/2fa/activer', '/compte/2fa/activer', { password: 'mauvais-mot-de-passe', code: totpCode(secret) });
+  assert.equal(noPassword.status, 401);
+  assert.equal(findUserById(db, admin.id).totp_secret_enc, null);
+  assert.equal(db.prepare('SELECT pending_totp_enc FROM sessions').get().pending_totp_enc, pending);
+
+  const ok = await postForm(agent, '/compte/2fa/activer', '/compte/2fa/activer', { password: admin.password, code: totpCode(secret) });
   assert.equal(ok.status, 200);
   assert.equal([...ok.text.matchAll(/<li>[A-Z2-9]{5}-[A-Z2-9]{5}<\/li>/g)].length, 10);
   const row = findUserById(db, admin.id);
@@ -65,7 +71,7 @@ test('désactivation 2FA refusée pour un compte admin.access', async () => {
   const login = request.agent(app);
   const page = await login.get('/connexion');
   await login.post('/connexion').type('form').send({ _csrf: csrfFrom(page), email: admin.email, password: admin.password });
-  await postForm(login, '/connexion/2fa', '/connexion/2fa', { code: await totpCode(secret) });
+  await postForm(login, '/connexion/2fa', '/connexion/2fa', { code: totpCode(secret) });
   const res = await postForm(login, '/compte', '/compte/2fa/desactiver', { password: admin.password });
   assert.equal(res.status, 403);
   assert.ok(findUserById(db, admin.id).totp_secret_enc);
@@ -80,7 +86,7 @@ test('désactivation 2FA (agent) : mot de passe requis, supprime secret, codes d
   const agent = request.agent(app);
   const page = await agent.get('/connexion');
   await agent.post('/connexion').type('form').send({ _csrf: csrfFrom(page), email: u.email, password: u.password });
-  await postForm(agent, '/connexion/2fa', '/connexion/2fa', { code: await totpCode(secret) });
+  await postForm(agent, '/connexion/2fa', '/connexion/2fa', { code: totpCode(secret) });
   db.prepare("INSERT INTO backup_codes (user_id, code_hash) VALUES (?, 'h')").run(u.id);
   const wrong = await postForm(agent, '/compte', '/compte/2fa/desactiver', { password: 'mauvais-mot-de-passe' });
   assert.equal(wrong.status, 401);
