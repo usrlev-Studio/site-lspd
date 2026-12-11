@@ -21,8 +21,12 @@
     "express": "5.3",
     "express-rate-limit": "^8.7.6",
     "helmet": "^9.0.0",
+    "marked": "^18.4.1",
+    "multer": "^2.5.0",
     "otplib": "^13.6.0",
     "qrcode": "1.5",
+    "sanitize-html": "^2.18.2",
+    "sharp": "^0.35.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {

@@ -1,3 +1,4 @@
+import { mkdirSync } from 'node:fs';
 import { loadConfig } from './config.js';
 import { openDb } from './db/index.js';
 import { createApp } from './app.js';
@@ -7,6 +8,7 @@ process.on('unhandledRejection', (reason) => console.error('unhandledRejection:'
 process.on('uncaughtException', (err) => console.error('uncaughtException:', err));
 
 const config = loadConfig();
+mkdirSync(config.uploadsDir, { recursive: true });
 const db = openDb(config.dbFile);
 const server = createApp({ db, config }).listen(config.port, config.host, () => {
   console.log(`LSPD en écoute sur http://${config.host}:${config.port}`);

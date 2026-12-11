@@ -1,5 +1,6 @@
 import express from 'express';
 import helmet from 'helmet';
+import multer from 'multer';
 import { fileURLToPath } from 'node:url';
 import { pageRenderer } from './render.js';
 import { sessionMiddleware } from './auth/sessions.js';
@@ -9,6 +10,8 @@ import { createLimiter } from './auth/rateLimit.js';
 import { authRoutes } from './auth/routes.js';
 import { agentRoutes } from './routes/agent.js';
 import { accountRoutes } from './routes/account.js';
+import { mediaRoutes } from './routes/media.js';
+import { imageUpload } from './content/images.js';
 
 const CSP = {
   'default-src': ["'self'"],
@@ -41,6 +44,7 @@ export function createApp({ db, config, routes }) {
 
   app.use(sessionMiddleware({ db, config }));
   app.use(exposePermissions);
+  app.use(imageUpload.single('image')); // multipart avant CSRF : le jeton est dans le corps
   app.use(csrfProtection);
   app.use(enforceAccountGates);
 
@@ -49,6 +53,7 @@ export function createApp({ db, config, routes }) {
     pageLimiter: createLimiter({ limit: 60 }) }));
   app.use(agentRoutes());
   app.use(accountRoutes());
+  app.use(mediaRoutes());
   routes?.(app);
 
   app.use((req, res) => res.page('errors/404', { title: 'Page introuvable' }, 404));
@@ -58,6 +63,11 @@ export function createApp({ db, config, routes }) {
     req.errorPageFailed = true;
     if (err.type === 'entity.too.large') {
       return res.page('errors/413', { title: 'Contenu trop volumineux' }, 413);
+    }
+    if (err instanceof multer.MulterError) {
+      return err.code === 'LIMIT_FILE_SIZE'
+        ? res.page('errors/413', { title: 'Contenu trop volumineux' }, 413)
+        : res.page('errors/400', { title: 'Requête invalide' }, 400);
     }
     if (err.status === 400 && err.expose) return res.page('errors/400', { title: 'Requête invalide' }, 400);
     console.error(err);
