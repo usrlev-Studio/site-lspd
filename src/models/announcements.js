@@ -1,4 +1,4 @@
-export const PER_PAGE = 10;
+const PER_PAGE = 10;
 
 // L'auteur est joint avec son grade et son rôle staff : ils servent au calcul d'autorité, jamais à l'affichage du rôle.
 const SELECT = `SELECT a.*, u.first_name AS author_first_name, u.last_name AS author_last_name,
@@ -26,9 +26,13 @@ export function createAnnouncement(db, { title, kind, body_md, visibility, image
     .run(title, kind, body_md, visibility, imageUploadId, authorId, now, now).lastInsertRowid);
 }
 
+export const findAnnouncementImage = (db, id) =>
+  db.prepare('SELECT image_upload_id FROM announcements WHERE id = ?').get(id);
+
 export function updateAnnouncement(db, id, { title, kind, body_md, visibility, imageUploadId }) {
-  db.prepare(`UPDATE announcements SET title = ?, kind = ?, body_md = ?, visibility = ?, image_upload_id = ?,
-      updated_at = ? WHERE id = ?`).run(title, kind, body_md, visibility, imageUploadId, Date.now(), id);
+  return db.prepare(`UPDATE announcements SET title = ?, kind = ?, body_md = ?, visibility = ?, image_upload_id = ?,
+      updated_at = ? WHERE id = ?`)
+    .run(title, kind, body_md, visibility, imageUploadId, Date.now(), id).changes;
 }
 
 export const deleteAnnouncement = (db, id) => db.prepare('DELETE FROM announcements WHERE id = ?').run(id);

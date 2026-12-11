@@ -7,7 +7,7 @@ import { authorityOf, canEditAnnouncement } from '../../authz/permissions.js';
 import { processImage } from '../../content/images.js';
 import { renderMarkdown } from '../../content/markdown.js';
 import { logAudit } from '../../models/audit.js';
-import { announcementPage, createAnnouncement, deleteAnnouncement, findAnnouncement, updateAnnouncement }
+import { announcementPage, createAnnouncement, deleteAnnouncement, findAnnouncement, findAnnouncementImage, updateAnnouncement }
   from '../../models/announcements.js';
 import { createUpload, deleteUpload, setUploadVisibility } from '../../models/uploads.js';
 
@@ -19,16 +19,24 @@ const FormSchema = z.object({
     .max(150, 'Le titre ne doit pas dépasser 150 caractères.'),
   kind: z.enum(['annonce', 'info', 'actu'], 'Le type est invalide.'),
   visibility: z.enum(['public', 'agents'], 'La visibilité est invalide.'),
-  body_md: z.string('Le contenu est invalide.').min(1, 'Le contenu est obligatoire.')
+  body_md: z.string('Le contenu est invalide.').trim().min(1, 'Le contenu est obligatoire.')
     .max(BODY_MAX, 'Le contenu ne doit pas dépasser 20 000 caractères.'),
 });
 
+const GONE = new Error('Annonce supprimée pendant la modification');
 const KINDS = ['annonce', 'info', 'actu'];
 const IMAGE_ERROR = 'Image invalide : formats acceptés JPEG, PNG ou WebP (2 Mo maximum).';
 
 const authorOf = (a) => ({ staff_role: a.author_staff_role, rank_position: a.author_rank_position });
 const canEdit = (user, a) => canEditAnnouncement(user, authorityOf(authorOf(a)), a.author_id);
-const discardFile = (uploadsDir, filename) => rm(join(uploadsDir, filename), { force: true });
+// Nettoyage best-effort : son propre échec ne doit jamais masquer l'erreur d'origine.
+async function discardFile(uploadsDir, filename) {
+  try {
+    await rm(join(uploadsDir, filename), { force: true });
+  } catch (err) {
+    console.error(err);
+  }
+}
 
 // Charge l'annonce et vérifie les droits : 404 (id inconnu/malformé) puis 403.
 function loadEditable(req, res, next) {
@@ -46,12 +54,13 @@ function renderForm(res, { values, errors = {}, announcement = null, action }, s
 
 // Valide le formulaire ; en cas d'échec, renvoie un message par champ.
 function readForm(req) {
-  const parsed = FormSchema.safeParse(req.body);
+  const body = req.body ?? {};
+  const parsed = FormSchema.safeParse(body);
   const values = {
-    title: typeof req.body.title === 'string' ? req.body.title : '',
-    kind: typeof req.body.kind === 'string' ? req.body.kind : 'annonce',
-    visibility: typeof req.body.visibility === 'string' ? req.body.visibility : 'public',
-    body_md: typeof req.body.body_md === 'string' ? req.body.body_md : '',
+    title: typeof body.title === 'string' ? body.title : '',
+    kind: typeof body.kind === 'string' ? body.kind : 'annonce',
+    visibility: typeof body.visibility === 'string' ? body.visibility : 'public',
+    body_md: typeof body.body_md === 'string' ? body.body_md : '',
   };
   if (parsed.success) return { data: parsed.data, values };
   const errors = {};
@@ -126,37 +135,47 @@ export function announcementRoutes() {
     if (!data) return renderForm(res, { values, errors, announcement: current, action }, 400);
     const image = await readImage(req);
     if (image.error) return renderForm(res, { values, errors: { image: image.error }, announcement: current, action }, 400);
-    const removeOld = current.image_upload_id && (image.filename || req.body.remove_image === 'on');
+    const removeImage = req.body?.remove_image === 'on';
+    let outcome;
     try {
-      db.transaction(() => {
-        let imageUploadId = removeOld ? null : current.image_upload_id;
+      // Relecture dans la transaction : l'annonce a pu être modifiée ou supprimée pendant le traitement de l'image.
+      outcome = db.transaction(() => {
+        const fresh = findAnnouncementImage(db, current.id);
+        if (!fresh) throw GONE;
+        const oldId = fresh.image_upload_id && (image.filename || removeImage) ? fresh.image_upload_id : null;
+        let imageUploadId = oldId ? null : fresh.image_upload_id;
         if (image.filename) {
           imageUploadId = createUpload(db, { filename: image.filename, visibility: data.visibility, uploadedBy: req.user.id });
         } else if (imageUploadId && data.visibility !== current.visibility) {
           setUploadVisibility(db, imageUploadId, data.visibility);
         }
-        updateAnnouncement(db, current.id, { ...data, imageUploadId });
+        if (!updateAnnouncement(db, current.id, { ...data, imageUploadId })) throw GONE; // annule aussi l'upload créé
         logAudit(db, { actorId: req.user.id, action: 'announcement.update', target: `announcement:${current.id}`,
           details: data.title, ip: req.ip });
+        return { oldId };
       })();
     } catch (err) {
       if (image.filename) await discardFile(config.uploadsDir, image.filename);
+      if (err === GONE) return res.page('errors/404', { title: 'Page introuvable' }, 404);
       throw err;
     }
-    if (removeOld) removeUploadQuietly(db, config.uploadsDir, current.image_upload_id);
+    if (outcome.oldId) removeUploadQuietly(db, config.uploadsDir, outcome.oldId);
     return res.redirect('/admin/annonces');
   });
 
   router.post('/annonces/:id/supprimer', loadEditable, (req, res) => {
     const { db, config } = req.app.locals;
     const current = req.announcement;
-    db.transaction(() => {
-      deleteAnnouncement(db, current.id);
+    const outcome = db.transaction(() => {
+      const fresh = findAnnouncementImage(db, current.id);
+      if (!fresh || !deleteAnnouncement(db, current.id).changes) return null;
       logAudit(db, { actorId: req.user.id, action: 'announcement.delete', target: `announcement:${current.id}`,
         details: current.title, ip: req.ip });
+      return fresh;
     })();
-    if (current.image_upload_id) removeUploadQuietly(db, config.uploadsDir, current.image_upload_id);
-    res.redirect('/admin/annonces');
+    if (!outcome) return res.page('errors/404', { title: 'Page introuvable' }, 404);
+    if (outcome.image_upload_id) removeUploadQuietly(db, config.uploadsDir, outcome.image_upload_id);
+    return res.redirect('/admin/annonces');
   });
 
   return router;

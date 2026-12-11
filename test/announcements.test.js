@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import request from 'supertest';
@@ -264,4 +264,64 @@ test('POST /admin/apercu : JSON { html } nettoyé, CSRF par en-tête, > 20 000 �
   assert.equal(big.status, 400);
   assert.equal(typeof big.body.error, 'string');
   assert.equal((await agent.post('/admin/apercu').type('form').send({ body_md: 'x' })).status, 403);
+});
+
+test('POST sans corps (en-tête CSRF seul) → 400, pas 500', async () => {
+  const { app, db, config } = makeApp();
+  const { agent } = await actor(app, db, config, { staff_role: 'admin' });
+  const token = csrfFrom(await agent.get('/admin/annonces/nouvelle'));
+  const res = await agent.post('/admin/annonces/nouvelle').set('x-csrf-token', token);
+  assert.equal(res.status, 400);
+  const ann = seedAnn(db, 1);
+  const edit = await agent.post(`/admin/annonces/${ann}/modifier`).set('x-csrf-token', token);
+  assert.equal(edit.status, 400);
+});
+
+test('corps blanc → 400', async () => {
+  const { app, db, config } = makeApp();
+  const { agent } = await actor(app, db, config, { staff_role: 'admin' });
+  const res = await postMultipart(agent, '/admin/annonces/nouvelle', '/admin/annonces/nouvelle', { ...BODY, body_md: '   \n  ' });
+  assert.equal(res.status, 400);
+  assert.match(res.text, /contenu est obligatoire/);
+});
+
+test('variantes de chemin /admin/ANNONCES et /admin/annonces/ → 403 sans announcements.manage', async () => {
+  const { app, db, config } = makeApp();
+  db.prepare("UPDATE ranks SET permissions = '[\"admin.access\"]' WHERE name = 'Sergeant I'").run();
+  const { agent } = await actor(app, db, config, { rankName: 'Sergeant I' });
+  for (const p of ['/admin/ANNONCES', '/admin/annonces/', '/admin/Annonces/nouvelle', '/admin/APERCU']) {
+    assert.equal((await agent.get(p)).status, 403, p);
+  }
+});
+
+test('image traitée puis échec BDD → aucun fichier ni ligne uploads', async () => {
+  const { app, db, config } = makeApp();
+  const { agent } = await actor(app, db, config, { staff_role: 'admin' });
+  db.exec("CREATE TRIGGER boom BEFORE INSERT ON announcements BEGIN SELECT RAISE(ABORT, 'boom'); END");
+  const errors = console.error;
+  console.error = () => {};
+  let res;
+  try {
+    res = await postMultipart(agent, '/admin/annonces/nouvelle', '/admin/annonces/nouvelle', BODY, await png());
+  } finally {
+    console.error = errors;
+  }
+  assert.equal(res.status, 500);
+  assert.equal(readdirSync(config.uploadsDir).length, 0);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM uploads').get().n, 0);
+});
+
+test('édition d\'une annonce supprimée entre-temps → 404, aucun orphelin ni audit', async () => {
+  const { app, db, config } = makeApp();
+  const { user, agent } = await actor(app, db, config, { staff_role: 'admin' });
+  const id = seedAnn(db, user.id);
+  const token = csrfFrom(await agent.get(`/admin/annonces/${id}/modifier`));
+  // Suppression pendant le traitement de l'image : le déclencheur supprime la ligne avant l'UPDATE.
+  db.exec(`CREATE TRIGGER vanish BEFORE INSERT ON uploads BEGIN DELETE FROM announcements; END`);
+  const res = await agent.post(`/admin/annonces/${id}/modifier`).field('_csrf', token)
+    .field('title', 'x').field('kind', 'info').field('visibility', 'public').field('body_md', 'y').attach('image', await png(), 'a.png');
+  assert.equal(res.status, 404);
+  assert.equal(readdirSync(config.uploadsDir).length, 0);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM uploads').get().n, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'announcement.update'").get().n, 0);
 });
