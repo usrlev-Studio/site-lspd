@@ -7,13 +7,24 @@ const MIN_LENGTH = 12;
 const MAX_LENGTH = 128;
 const TEMP_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
 
-const COMMON = new Set(readFileSync(new URL('./common-passwords.txt', import.meta.url), 'utf8').split('\n').filter(Boolean));
+export function parsePasswordList(text) {
+  return new Set(text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean));
+}
 
-let dummyHash;
+const COMMON = parsePasswordList(readFileSync(new URL('./common-passwords.txt', import.meta.url), 'utf8'));
 
-export const hashPassword = (plain) => argon2.hash(plain, OPTIONS);
+const isUsable = (plain) => typeof plain === 'string' && plain.length <= MAX_LENGTH;
+
+export async function hashPassword(plain) {
+  if (!isUsable(plain)) throw new Error(`Mot de passe invalide (maximum ${MAX_LENGTH} caractères).`);
+  return argon2.hash(plain, OPTIONS);
+}
+
+// Calculé dès le chargement : le premier email inconnu coûte autant qu'une vraie vérification.
+const dummyHash = hashPassword('mot-de-passe-factice-lspd');
 
 export async function verifyPassword(hash, plain) {
+  if (!isUsable(plain)) return false;
   try {
     return await argon2.verify(hash, plain);
   } catch {
@@ -23,8 +34,7 @@ export async function verifyPassword(hash, plain) {
 
 // Même coût qu'une vraie vérification, pour ne pas révéler qu'un email est inconnu.
 export async function verifyDummy(plain) {
-  dummyHash ??= await hashPassword('mot-de-passe-factice-lspd');
-  await verifyPassword(dummyHash, plain);
+  await verifyPassword(await dummyHash, plain);
   return false;
 }
 

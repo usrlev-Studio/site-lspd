@@ -31,11 +31,23 @@ export async function resetAccount(db, email, { password, resetTotp = false, ran
   })();
 }
 
-function parseArgs(argv) {
+const FLAGS = new Set(['--password', '--temp', '--reset-totp', '--rank']);
+
+export function parseArgs(argv) {
   const [email, ...flags] = argv;
-  const opts = { resetTotp: flags.includes('--reset-totp'), ask: flags.includes('--password'), temp: flags.includes('--temp') };
-  const i = flags.indexOf('--rank');
-  if (i !== -1) opts.rankName = flags[i + 1];
+  const opts = { resetTotp: false, ask: false, temp: false };
+  for (let i = 0; i < flags.length; i++) {
+    const f = flags[i];
+    if (!FLAGS.has(f)) throw new Error(`Option inconnue : ${f}`);
+    if (f === '--rank') {
+      const value = flags[++i];
+      if (!value || value.startsWith('--')) throw new Error('--rank attend un nom de grade.');
+      opts.rankName = value;
+    } else if (f === '--reset-totp') opts.resetTotp = true;
+    else if (f === '--password') opts.ask = true;
+    else opts.temp = true;
+  }
+  if (opts.temp && opts.ask) throw new Error('--temp et --password sont incompatibles.');
   return { email, opts };
 }
 

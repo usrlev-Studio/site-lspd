@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openDb } from '../src/db/index.js';
 import { createFounder } from '../scripts/create-founder.js';
-import { resetAccount } from '../scripts/reset-account.js';
+import { resetAccount, parseArgs } from '../scripts/reset-account.js';
 import { findUserById, updateUser } from '../src/models/users.js';
 import { findRankByName } from '../src/models/ranks.js';
 import { verifyPassword } from '../src/auth/passwords.js';
@@ -40,4 +40,22 @@ test('resetAccount', async () => {
   await assert.rejects(resetAccount(db, 'f@lspd.gov', { rankName: 'Nope' }), /grade/i);
   await assert.rejects(resetAccount(db, 'zz@lspd.gov', {}), /introuvable/i);
   await assert.rejects(resetAccount(db, 'f@lspd.gov', { password: 'faible' }));
+});
+
+test('parseArgs de reset-account', () => {
+  assert.deepEqual(parseArgs(['a@b.fr', '--reset-totp', '--rank', 'Cadet']).opts,
+    { resetTotp: true, ask: false, temp: false, rankName: 'Cadet' });
+  assert.equal(parseArgs(['a@b.fr', '--temp']).opts.temp, true);
+  assert.throws(() => parseArgs(['a@b.fr', '--rank']), /--rank/);
+  assert.throws(() => parseArgs(['a@b.fr', '--rank', '--temp']), /--rank/);
+  assert.throws(() => parseArgs(['a@b.fr', '--temp', '--password']), /--temp.*--password/);
+  assert.throws(() => parseArgs(['a@b.fr', '--bidon']), /--bidon/);
+});
+
+test('createFounder : doublons en français, sans trace partielle', async () => {
+  const db = openDb(':memory:');
+  await createFounder(db, founder);
+  await assert.rejects(createFounder(db, { ...founder, badge: '9' }), /Email déjà utilisé/);
+  await assert.rejects(createFounder(db, { ...founder, email: 'z@lspd.gov' }), /Matricule déjà utilisé/);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM users').get().n, 1);
 });

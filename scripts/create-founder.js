@@ -12,10 +12,20 @@ export async function createFounder(db, { email, first_name, last_name, badge, r
   if (!rank) throw new Error(`Grade inconnu : ${rankName}`);
   const problem = validateNewPassword(password, { email });
   if (problem) throw new Error(problem);
-  const id = createUser(db, { email, first_name, last_name, badge, rank_id: rank.id, staff_role: 'founder',
-    password_hash: await hashPassword(password), must_change_password: false });
-  logAudit(db, { actorId: id, action: 'founder.create', target: email });
-  return id;
+  const password_hash = await hashPassword(password);
+  return db.transaction(() => {
+    let id;
+    try {
+      id = createUser(db, { email, first_name, last_name, badge, rank_id: rank.id, staff_role: 'founder',
+        password_hash, must_change_password: false });
+    } catch (e) {
+      if (e.code === 'SQLITE_CONSTRAINT_UNIQUE' && /users[.]email/.test(e.message)) throw new Error('Email déjà utilisé.');
+      if (e.code === 'SQLITE_CONSTRAINT_UNIQUE' && /users[.]badge/.test(e.message)) throw new Error('Matricule déjà utilisé.');
+      throw e;
+    }
+    logAudit(db, { actorId: id, action: 'founder.create', target: email });
+    return id;
+  })();
 }
 
 async function main() {
