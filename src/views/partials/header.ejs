@@ -1,0 +1,17 @@
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="/">
+      <img src="/img/badge.svg" alt="" width="36" height="36">
+      <span class="brand-name">LSPD</span>
+    </a>
+    <span class="status mono"><span class="status-dot">●</span> SYSTÈME EN LIGNE</span>
+    <nav class="nav" aria-label="Navigation principale">
+      <a href="/">Accueil</a>
+      <% if (locals.user) { %>
+        <a href="/agent">Espace agent</a>
+      <% } else { %>
+        <a href="/connexion">Connexion</a>
+      <% } %>
+    </nav>
+  </div>
+</header>
