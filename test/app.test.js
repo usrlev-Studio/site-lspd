@@ -62,3 +62,49 @@ test('Referrer-Policy same-origin (no-referrer ferait envoyer Origin: null aux f
   const { app } = makeApp();
   assert.equal((await request(app).get('/')).headers['referrer-policy'], 'same-origin');
 });
+
+test('requêtes mal formées (URI, charset, encodage, trop de champs) → 4xx propre, rien dans le journal d\'erreurs', async (t) => {
+  const log = t.mock.method(console, 'error', () => {});
+  const { app } = makeApp();
+  const form = 'application/x-www-form-urlencoded';
+  const cases = [
+    [() => request(app).get('/annonces/%E0%A4%A'), 400, /Requête invalide/],
+    [() => request(app).get('/media/%E0'), 400, /Requête invalide/],
+    [() => request(app).post('/connexion').set('Content-Type', `${form}; charset=utf-7`).send('a=b'), 400, /Requête invalide/],
+    [() => request(app).post('/connexion').set('Content-Type', form).set('Content-Encoding', 'inconnu').send('a=b'), 400,
+      /Requête invalide/],
+    [() => request(app).post('/connexion').type('form').send(Array.from({ length: 1100 }, (_, i) => `p${i}=1`).join('&')), 413,
+      /Contenu trop volumineux/],
+  ];
+  for (const [send, status, text] of cases) {
+    const res = await send();
+    assert.equal(res.status, status);
+    assert.match(res.text, text);
+    assert.doesNotMatch(res.text, /Error|at /);
+  }
+  assert.equal(log.mock.callCount(), 0);
+});
+
+test('NODE_ENV de la configuration appliqué à Express (cache des vues en production)', () => {
+  const prod = makeApp({ env: { NODE_ENV: 'production' } }).app;
+  assert.equal(prod.get('env'), 'production');
+  assert.equal(prod.enabled('view cache'), true);
+  const dev = makeApp().app;
+  assert.equal(dev.get('env'), 'test');
+  assert.equal(dev.enabled('view cache'), false);
+});
+
+test('la page d\'erreur elle-même échoue → texte « Erreur interne », ni gabarit ni trace, erreurs journalisées', async (t) => {
+  const log = t.mock.method(console, 'error', () => {});
+  const { app } = makeApp({
+    routes: (a) => a.get('/__boom', (req, res) => {
+      res.locals.user = {}; // l'en-tête appelle alors can(), qui échoue : le gabarit de la page 500 ne se rend pas
+      res.locals.can = () => { throw new Error('vue cassée'); };
+      throw new Error('secret interne');
+    }),
+  });
+  const res = await request(app).get('/__boom');
+  assert.equal(res.status, 500);
+  assert.equal(res.text, 'Erreur interne');
+  assert.equal(log.mock.callCount(), 2);
+});

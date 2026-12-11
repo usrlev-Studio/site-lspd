@@ -27,6 +27,24 @@ const CSP = {
   'frame-ancestors': ["'none'"],
 };
 
+const TOO_LARGE = { view: 'errors/413', title: 'Contenu trop volumineux', status: 413 };
+const BAD_REQUEST = { view: 'errors/400', title: 'Requête invalide', status: 400 };
+
+// Erreur due à la requête (4xx : URI mal encodée, charset, corps trop gros, multipart invalide…) : page 400 ou 413,
+// sans journal ; null pour une erreur interne.
+function clientErrorPage(err) {
+  if (err instanceof multer.MulterError) return ['LIMIT_FILE_SIZE', 'LIMIT_FIELD_VALUE'].includes(err.code) ? TOO_LARGE : BAD_REQUEST;
+  const status = err.status ?? err.statusCode;
+  if (status === 413) return TOO_LARGE;
+  return Number.isInteger(status) && status >= 400 && status < 500 ? BAD_REQUEST : null;
+}
+
+// La page d'erreur elle-même n'a pas pu être rendue : texte brut, jamais de gabarit ni de trace.
+function fallback(err, res) {
+  console.error(err);
+  if (!res.headersSent) res.status(500).type('text').send('Erreur interne');
+}
+
 // `routes` : hook optionnel (app) => void, appelé avant les gestionnaires d'erreurs (utilisé par les tests).
 export function createApp({ db, config, routes }) {
   const app = express();
@@ -35,6 +53,8 @@ export function createApp({ db, config, routes }) {
   app.locals.renderMarkdown = renderMarkdown;
   app.locals.formatDate = (ms) => new Date(ms).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' });
   app.locals.formatDateTime = (ms) => new Date(ms).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' });
+  app.set('env', config.nodeEnv);
+  app.set('view cache', config.nodeEnv === 'production');
   app.set('trust proxy', config.trustProxy);
   app.disable('x-powered-by');
   app.set('view engine', 'ejs');
@@ -68,19 +88,10 @@ export function createApp({ db, config, routes }) {
   app.use((req, res) => res.page('errors/404', { title: 'Page introuvable' }, 404));
   app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);
-    if (req.errorPageFailed) return res.status(500).type('text').send('Erreur interne');
-    req.errorPageFailed = true;
-    if (err.type === 'entity.too.large') {
-      return res.page('errors/413', { title: 'Contenu trop volumineux' }, 413);
-    }
-    if (err instanceof multer.MulterError) {
-      return ['LIMIT_FILE_SIZE', 'LIMIT_FIELD_VALUE'].includes(err.code)
-        ? res.page('errors/413', { title: 'Contenu trop volumineux' }, 413)
-        : res.page('errors/400', { title: 'Requête invalide' }, 400);
-    }
-    if (err.status === 400 && err.expose) return res.page('errors/400', { title: 'Requête invalide' }, 400);
+    const page = clientErrorPage(err);
+    if (page) return res.page(page.view, { title: page.title }, page.status, (renderErr) => fallback(renderErr, res));
     console.error(err);
-    return res.page('errors/500', { title: 'Erreur interne' }, 500);
+    return res.page('errors/500', { title: 'Erreur interne' }, 500, (renderErr) => fallback(renderErr, res));
   });
   return app;
 }

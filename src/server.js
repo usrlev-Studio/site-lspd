@@ -4,14 +4,20 @@ import { openDb } from './db/index.js';
 import { createApp } from './app.js';
 import { purgeExpiredSessions } from './auth/sessions.js';
 
-process.on('unhandledRejection', (reason) => console.error('unhandledRejection:', reason));
-process.on('uncaughtException', (err) => console.error('uncaughtException:', err));
+// L'état du processus n'est plus fiable : on journalise puis on s'arrête, le superviseur (systemd) redémarre.
+for (const kind of ['uncaughtException', 'unhandledRejection']) {
+  process.on(kind, (err) => {
+    console.error(`${kind}:`, err);
+    process.exit(1);
+  });
+}
 
 const config = loadConfig();
 mkdirSync(config.uploadsDir, { recursive: true });
 const db = openDb(config.dbFile);
 const server = createApp({ db, config }).listen(config.port, config.host, () => {
-  console.log(`LSPD en écoute sur http://${config.host}:${config.port}`);
+  const rssMb = Math.round(process.memoryUsage().rss / 1_048_576);
+  console.log(`LSPD en écoute sur http://${config.host}:${config.port} (mémoire résidente : ${rssMb} Mo)`);
 });
 
 const purgeTimer = setInterval(() => {
