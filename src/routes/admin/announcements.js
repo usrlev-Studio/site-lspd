@@ -2,8 +2,8 @@ import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Router } from 'express';
 import { z } from 'zod';
-import { requirePermission } from '../../authz/middleware.js';
-import { authorityOf, canEditAnnouncement, hasPermission } from '../../authz/permissions.js';
+import { requireAnyPermission, requirePermission } from '../../authz/middleware.js';
+import { authorityOf, canEditAnnouncement } from '../../authz/permissions.js';
 import { processImage } from '../../content/images.js';
 import { renderMarkdown } from '../../content/markdown.js';
 import { logAudit } from '../../models/audit.js';
@@ -13,6 +13,7 @@ import { createUpload, deleteUpload, setUploadVisibility } from '../../models/up
 
 const ID = /^[1-9][0-9]{0,9}$/;
 const BODY_MAX = 20_000;
+const PREVIEW_MAX = 50_000;
 
 const FormSchema = z.object({
   title: z.string('Le titre est invalide.').trim().min(1, 'Le titre est obligatoire.')
@@ -84,16 +85,12 @@ export function announcementRoutes() {
   router.use('/annonces', requirePermission('announcements.manage'));
 
   // L'aperçu sert aussi au formulaire des documents : annonces OU pages suffisent.
-  router.use('/apercu', (req, res, next) => {
-    if (!req.user) return res.redirect('/connexion');
-    if (hasPermission(req.user, 'announcements.manage') || hasPermission(req.user, 'pages.manage')) return next();
-    return res.page('errors/403', { title: 'Accès refusé' }, 403);
-  });
+  router.use('/apercu', requireAnyPermission('announcements.manage', 'pages.manage'));
 
   router.post('/apercu', (req, res) => {
     const md = req.body?.body_md;
-    if (typeof md !== 'string' || md.length > BODY_MAX) {
-      return res.status(400).json({ error: 'Contenu invalide ou trop long (20 000 caractères maximum).' });
+    if (typeof md !== 'string' || md.length > PREVIEW_MAX) {
+      return res.status(400).json({ error: 'Contenu invalide ou trop long (50 000 caractères maximum).' });
     }
     return res.json({ html: renderMarkdown(md) });
   });

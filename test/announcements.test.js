@@ -252,7 +252,7 @@ test('image invalide → 400 avec message, aucune annonce créée', async () => 
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM announcements').get().n, 0);
 });
 
-test('POST /admin/apercu : JSON { html } nettoyé, CSRF par en-tête, > 20 000 → 400', async () => {
+test('POST /admin/apercu : JSON { html } nettoyé, CSRF par en-tête, > 50 000 → 400', async () => {
   const { app, db, config } = makeApp();
   const { agent } = await actor(app, db, config, { staff_role: 'admin' });
   const token = csrfFrom(await agent.get('/admin/annonces/nouvelle'));
@@ -260,7 +260,9 @@ test('POST /admin/apercu : JSON { html } nettoyé, CSRF par en-tête, > 20 000 �
   assert.equal(ok.status, 200);
   assert.match(ok.body.html, /<strong>gras<\/strong>/);
   assert.doesNotMatch(ok.body.html, /<script>/);
-  const big = await agent.post('/admin/apercu').set('x-csrf-token', token).type('form').send({ body_md: 'x'.repeat(20001) });
+  const edge = await agent.post('/admin/apercu').set('x-csrf-token', token).type('form').send({ body_md: 'x'.repeat(50000) });
+  assert.equal(edge.status, 200);
+  const big = await agent.post('/admin/apercu').set('x-csrf-token', token).type('form').send({ body_md: 'x'.repeat(50001) });
   assert.equal(big.status, 400);
   assert.equal(typeof big.body.error, 'string');
   assert.equal((await agent.post('/admin/apercu').type('form').send({ body_md: 'x' })).status, 403);

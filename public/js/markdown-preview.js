@@ -1,6 +1,6 @@
 // Aperçu Markdown : le HTML renvoyé par /admin/apercu est déjà nettoyé côté serveur.
 (() => {
-  const card = document.getElementById('announcement-form-card');
+  const card = document.getElementById('markdown-form-card');
   const button = document.getElementById('preview-button');
   const output = document.getElementById('preview-output');
   const source = document.getElementById('body_md');

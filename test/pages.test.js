@@ -182,3 +182,50 @@ test('/agent : liens, Administration seulement avec admin.access', async () => {
   const { agent } = await actor(app, db, config, { staff_role: 'admin' });
   assert.match((await agent.get('/agent')).text, /class="card admin-link" href="\/admin"/);
 });
+
+test('bornes de lecture : égalité Sergeant I, staff Admin sur Sécurité Intérieure', async () => {
+  const { app, db, config } = makeApp();
+  mkPage(db, { title: 'Pour sergents', min_rank_id: rankId(db, 'Sergeant I') });
+  mkPage(db, { title: 'Pour intérieure', min_rank_id: rankId(db, 'Sécurité Intérieure') });
+  const sgt = await loginAs(app, await createTestUser(db, { rankName: 'Sergeant I' }));
+  assert.equal((await sgt.get('/agent/documents/pour-sergents')).status, 200);
+  assert.equal((await sgt.get('/agent/documents/pour-interieure')).status, 404);
+  const { agent: admin } = await actor(app, db, config, { staff_role: 'admin' });
+  assert.equal((await admin.get('/agent/documents/pour-interieure')).status, 200);
+});
+
+test('404 admin hors autorité identique au 404 d\'un document inconnu', async () => {
+  const { app, db, config } = makeApp();
+  grantPages(db, 'Sergeant I');
+  const id = mkPage(db, { title: 'Haut', min_rank_id: rankId(db, 'Lieutenant') });
+  const { agent } = await actor(app, db, config, { rankName: 'Sergeant I' });
+  const hidden = await agent.get(`/admin/documents/${id}/modifier`);
+  const unknown = await agent.get('/admin/documents/99999/modifier');
+  assert.equal(hidden.status, 404);
+  assert.equal(hidden.text.replace(/value="[^"]*"/g, ''), unknown.text.replace(/value="[^"]*"/g, ''));
+});
+
+test('liste agent : ordre sort_order puis titre', async () => {
+  const { app, db } = makeApp();
+  mkPage(db, { title: 'Zeta', sort_order: 50 });
+  mkPage(db, { title: 'Beta', sort_order: 50 });
+  mkPage(db, { title: 'Omega', sort_order: 51 });
+  const text = (await (await loginAs(app, await createTestUser(db))).get('/agent/documents')).text;
+  const at = (t) => text.indexOf(`>${t}<`);
+  assert.ok(at('Droits Miranda') < at('Codes radio'));
+  assert.ok(at('Codes radio') < at('Beta'));
+  assert.ok(at('Beta') < at('Zeta'));
+  assert.ok(at('Zeta') < at('Omega'));
+});
+
+test('seed : codes radio sans doublon, rappel Miranda scindé', () => {
+  const { db } = makeApp();
+  const radio = findPageBySlug(db, 'codes-radio').body_md;
+  assert.match(radio, /\| Code 3 \| Urgence : gyrophares et sirène \|/);
+  const meanings = [...radio.matchAll(/^\| (?:10-\d+|Code \d) \| (.+) \|$/gm)].map((m) => m[1].toLowerCase());
+  assert.equal(new Set(meanings).size, meanings.length);
+  assert.doesNotMatch(radio, /Suspect en garde \|/);
+  const miranda = findPageBySlug(db, 'droits-miranda').body_md;
+  assert.match(miranda, /garde le silence, l'interrogatoire s'arrête/);
+  assert.match(miranda, /demande un avocat, l'interrogatoire s'arrête jusqu'à/);
+});

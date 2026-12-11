@@ -1,6 +1,6 @@
-<section class="card form-card wide" data-csrf="<%= csrfToken %>" id="announcement-form-card">
+<section class="card form-card wide" data-csrf="<%= csrfToken %>" id="markdown-form-card">
   <h1><%= page ? 'Modifier le document' : 'Nouveau document' %></h1>
-  <form method="post" action="<%= action %>" id="page-form">
+  <form method="post" action="<%= action %>">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <label for="title">Titre</label>
     <input id="title" name="title" type="text" maxlength="150" required value="<%= values.title %>">

@@ -21,14 +21,22 @@ export function enforceAccountGates(req, res, next) {
   return next();
 }
 
-export const requirePermission = (perm) => {
-  if (!PERMISSIONS.includes(perm)) throw new Error(`Permission inconnue : ${perm}`);
+function assertKnown(perms) {
+  if (!perms.length) throw new Error('requireAnyPermission : au moins une permission');
+  for (const perm of perms) if (!PERMISSIONS.includes(perm)) throw new Error(`Permission inconnue : ${perm}`);
+}
+
+// Autorise l'utilisateur qui détient au moins l'une des permissions.
+export const requireAnyPermission = (...perms) => {
+  assertKnown(perms);
   return (req, res, next) => {
     if (!req.user) return res.redirect('/connexion');
-    if (!hasPermission(req.user, perm)) return res.page('errors/403', { title: 'Accès refusé' }, 403);
+    if (!perms.some((perm) => hasPermission(req.user, perm))) return res.page('errors/403', { title: 'Accès refusé' }, 403);
     return next();
   };
 };
+
+export const requirePermission = (perm) => requireAnyPermission(perm);
 
 // Expose can(perm) à toutes les vues et gestionnaires (faux sans utilisateur).
 export function exposePermissions(req, res, next) {

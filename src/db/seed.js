@@ -20,7 +20,8 @@ const MIRANDA = `Lors d'une arrestation, l'agent doit lire ces droits à la pers
 
 - Noter l'heure de la lecture des droits dans le rapport d'arrestation.
 - Si la personne ne répond pas ou semble ne pas comprendre, reformuler simplement et le consigner.
-- Si la personne demande un avocat ou choisit de se taire, l'interrogatoire s'arrête jusqu'à l'arrivée de son avocat.
+- Si la personne garde le silence, l'interrogatoire s'arrête.
+- Si la personne demande un avocat, l'interrogatoire s'arrête jusqu'à sa présence.
 - Les droits doivent être relus si l'interrogatoire reprend après une longue interruption.
 `;
 
@@ -30,7 +31,7 @@ const RADIO_CODES = `## Codes de situation
 | --- | --- |
 | Code 1 | Se rendre sur place sans gyrophare ni sirène |
 | Code 2 | Se rendre sur place rapidement, sans sirène |
-| Code 3 | Urgence : gyrophares et sirène, toutes unités |
+| Code 3 | Urgence : gyrophares et sirène |
 | Code 4 | Situation sous contrôle, plus d'assistance nécessaire |
 
 ## 10-codes usuels
@@ -43,10 +44,10 @@ const RADIO_CODES = `## Codes de situation
 | 10-4 | Reçu, compris |
 | 10-5 | Relayer le message |
 | 10-6 | Occupé |
-| 10-7 | Hors service |
-| 10-8 | En service, disponible |
+| 10-7 | Hors service, indisponible |
+| 10-8 | En service, disponible pour une affectation |
 | 10-9 | Répétez |
-| 10-10 | Fin de service / hors service, joignable |
+| 10-10 | Hors service mais joignable par radio |
 | 10-11 | Parlez plus lentement |
 | 10-12 | Visiteurs ou civils présents |
 | 10-13 | Conditions météo et routières |
@@ -55,7 +56,7 @@ const RADIO_CODES = `## Codes de situation
 | 10-20 | Position (localisation) |
 | 10-21 | Appelez par téléphone |
 | 10-22 | Ignorez le dernier message |
-| 10-23 | Arrivé sur les lieux |
+| 10-23 | Arrivé sur les lieux de l'intervention |
 | 10-24 | Mission terminée |
 | 10-27 | Vérification de permis de conduire |
 | 10-28 | Vérification de plaque d'immatriculation |
@@ -67,8 +68,8 @@ const RADIO_CODES = `## Codes de situation
 | 10-34 | Alarme déclenchée |
 | 10-37 | Véhicule suspect |
 | 10-38 | Contrôle routier |
-| 10-41 | Prise de service |
-| 10-42 | Fin de service |
+| 10-41 | Début de patrouille |
+| 10-42 | Fin de patrouille, retour au poste |
 | 10-50 | Accident de la route |
 | 10-51 | Dépanneuse nécessaire |
 | 10-52 | Ambulance nécessaire |
@@ -87,8 +88,8 @@ const RADIO_CODES = `## Codes de situation
 | 10-80 | Poursuite terminée |
 | 10-90 | Braquage en cours (banque) |
 | 10-93 | Barrage routier |
-| 10-95 | Suspect en garde |
-| 10-97 | Arrivé à destination |
+| 10-95 | Suspect arrêté, en attente de transport |
+| 10-97 | Arrivé à destination (hors intervention) |
 | 10-98 | Évasion de prison |
 | 10-99 | Agent en détresse, toutes les unités |
 `;
