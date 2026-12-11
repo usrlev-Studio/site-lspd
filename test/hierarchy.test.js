@@ -27,7 +27,7 @@ test('hiérarchie : un Founder grade Officer I apparaît sous Officer I ; la pag
   assert.doesNotMatch(res.text, /admin/i);
   assert.doesNotMatch(res.text, /@lspd\.test/);
   const at = (t) => res.text.indexOf(t);
-  assert.ok(at('Officer II') < at('Jean') && at('Jean') < at('Cadet'));
+  assert.ok(at('>Officer I<') < at('Jean') && at('Jean') < at('>Cadet<'));
 });
 
 test('hiérarchie : grades du plus haut au plus bas, grade vide « Aucun agent », inactifs exclus', async () => {

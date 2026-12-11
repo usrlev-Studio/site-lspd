@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import sharp from 'sharp';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { makeApp, createTestUser, loginAs, csrfFrom, enrollTotp } from './helpers.js';
 import { findRankByName } from '../src/models/ranks.js';
@@ -125,7 +125,7 @@ test('Admin ne peut pas attribuer le rôle Admin (403, aucun changement) ; le ch
   assert.equal(findUserByEmail(db, 'nouveau@lspd.test'), undefined);
   const target = await createTestUser(db, { rankName: 'Cadet' });
   const edit = `/admin/comptes/${target.id}/modifier`;
-  const denied2 = await post(adm, edit, edit, { first_name: 'Zed', last_name: 'Z', badge: 'ZZ1',
+  const denied2 = await post(adm, edit, edit, { first_name: 'Zed', last_name: 'Z', badge: 'ZZ1', email: target.email,
     rank_id: String(rankId(db, 'Cadet')), staff_role: 'admin' });
   assert.equal(denied2.status, 403);
   assert.equal(findUserById(db, target.id).first_name, 'Agent');
@@ -136,17 +136,17 @@ test('Admin ne peut pas attribuer le rôle Admin (403, aucun changement) ; le ch
   const ok = await post(founder, url, url, newFields(db, { staff_role: 'admin' }));
   assert.equal(ok.status, 200);
   assert.equal(findUserByEmail(db, 'nouveau@lspd.test').staff_role, 'admin');
-  const demote = await post(founder, edit, edit, { first_name: 'Zed', last_name: 'Z', badge: 'ZZ1',
+  const promote = await post(founder, edit, edit, { first_name: 'Zed', last_name: 'Z', badge: 'ZZ1', email: target.email,
     rank_id: String(rankId(db, 'Cadet')), staff_role: 'admin' });
-  assert.equal(demote.status, 302);
+  assert.equal(promote.status, 302);
   assert.equal(findUserById(db, target.id).staff_role, 'admin');
-  const back = await post(founder, edit, edit, { first_name: 'Zed', last_name: 'Z', badge: 'ZZ1',
+  const back = await post(founder, edit, edit, { first_name: 'Zed', last_name: 'Z', badge: 'ZZ1', email: target.email,
     rank_id: String(rankId(db, 'Cadet')), staff_role: '' });
   assert.equal(back.status, 302);
   assert.equal(findUserById(db, target.id).staff_role, null);
-  const bogus = await post(founder, edit, edit, { first_name: 'Zed', last_name: 'Z', badge: 'ZZ1',
+  const bogus = await post(founder, edit, edit, { first_name: 'Zed', last_name: 'Z', badge: 'ZZ1', email: target.email,
     rank_id: String(rankId(db, 'Cadet')), staff_role: 'founder' });
-  assert.ok([400, 403].includes(bogus.status));
+  assert.equal(bogus.status, 400);
   assert.equal(findUserById(db, target.id).staff_role, null);
 });
 
@@ -223,7 +223,7 @@ test('modifier : changement de grade (assignable) déconnecte la cible ; grade t
   const other = await createTestUser(db);
   const tAgent = await loginAs(app, t);
   const edit = `/admin/comptes/${t.id}/modifier`;
-  const base = { first_name: 'Neo', last_name: 'Mod', badge: 'M-1', rank_id: String(rankId(db, 'Officer I')) };
+  const base = { email: t.email, first_name: 'Neo', last_name: 'Mod', badge: 'M-1', rank_id: String(rankId(db, 'Officer I')) };
   const res = await post(agent, edit, edit, base);
   assert.equal(res.status, 302);
   assert.equal(findUserById(db, t.id).rank_id, rankId(db, 'Officer I'));
@@ -245,7 +245,7 @@ test('photo : envoyée en visibilité agents, remplacée → ancien fichier supp
   const { agent } = await actor(app, db, config, { staff_role: 'admin' });
   const t = await createTestUser(db);
   const edit = `/admin/comptes/${t.id}/modifier`;
-  const fields = { first_name: 'Pho', last_name: 'To', badge: 'P-1', rank_id: String(rankId(db, 'Cadet')) };
+  const fields = { email: t.email, first_name: 'Pho', last_name: 'To', badge: 'P-1', rank_id: String(rankId(db, 'Cadet')) };
   const send = async (img) => {
     let req = agent.post(edit).field('_csrf', csrfFrom(await agent.get(edit)));
     for (const [k, v] of Object.entries(fields)) req = req.field(k, v);
@@ -263,4 +263,57 @@ test('photo : envoyée en visibilité agents, remplacée → ancien fichier supp
   assert.equal(existsSync(join(config.uploadsDir, up.filename)), false);
   assert.equal((await send(Buffer.from('pas une image'))).status, 400);
   assert.equal(findUserById(db, t.id).photo_upload_id, second);
+});
+
+test('photo actuelle affichée dans le formulaire de modification', async () => {
+  const { app, db, config } = makeApp();
+  const { agent } = await actor(app, db, config, { staff_role: 'admin' });
+  const t = await createTestUser(db);
+  const edit = `/admin/comptes/${t.id}/modifier`;
+  assert.doesNotMatch((await agent.get(edit)).text, /Photo actuelle/);
+  let req = agent.post(edit).field('_csrf', csrfFrom(await agent.get(edit)));
+  for (const [k, v] of Object.entries({ email: t.email, first_name: 'A', last_name: 'B', badge: 'PH-1', rank_id: String(rankId(db, 'Cadet')) })) req = req.field(k, v);
+  assert.equal((await req.attach('image', await png(), 'a.png')).status, 302);
+  const photoId = findUserById(db, t.id).photo_upload_id;
+  assert.match((await agent.get(edit)).text, new RegExp(`src="/media/${photoId}"[^>]*alt="Photo actuelle"`));
+});
+
+test('création : doublon ou grade refusé avant tout traitement d\'image (aucun fichier écrit)', async () => {
+  const { app, db, config } = makeApp();
+  grantUsers(db, 'Sergeant I');
+  const existing = await createTestUser(db);
+  const { agent } = await actor(app, db, config, { rankName: 'Sergeant I' });
+  const url = '/admin/comptes/nouveau';
+  for (const over of [{ email: existing.email }, { rank_id: String(rankId(db, 'Lieutenant')) }]) {
+    let req = agent.post(url).field('_csrf', csrfFrom(await agent.get(url)));
+    for (const [k, v] of Object.entries(newFields(db, over))) req = req.field(k, v);
+    assert.equal((await req.attach('image', await png(), 'a.png')).status, 400);
+  }
+  assert.deepEqual(readdirSync(config.uploadsDir), []);
+});
+
+test('modifier l\'email : accepté (minuscules, audit, sessions coupées) ; doublon casse différente, invalide → 400', async () => {
+  const { app, db, config } = makeApp();
+  const { agent } = await actor(app, db, config, { staff_role: 'admin' });
+  const t = await createTestUser(db);
+  const other = await createTestUser(db);
+  const tAgent = await loginAs(app, t);
+  const edit = `/admin/comptes/${t.id}/modifier`;
+  const base = { first_name: 'Agent', last_name: 'Mail', badge: findUserById(db, t.id).badge, rank_id: String(rankId(db, 'Cadet')) };
+  const dup = await post(agent, edit, edit, { ...base, email: other.email.toUpperCase() });
+  assert.equal(dup.status, 400);
+  assert.match(dup.text, /déjà/);
+  assert.equal((await post(agent, edit, edit, { ...base, email: 'nope' })).status, 400);
+  assert.equal((await tAgent.get('/agent')).status, 200);
+  const ok = await post(agent, edit, edit, { ...base, email: '  Nouveau.Mail@LSPD.test ' });
+  assert.equal(ok.status, 302);
+  assert.equal(findUserById(db, t.id).email, 'nouveau.mail@lspd.test');
+  assert.equal((await tAgent.get('/agent')).status, 302);
+  const audit = db.prepare("SELECT details FROM audit_log WHERE action = 'user.update'").get();
+  assert.match(audit.details, /email/);
+  assert.match(audit.details, /nouveau\.mail@lspd\.test/);
+  // email inchangé : sessions conservées
+  const keep = await loginAs(app, { ...t, email: 'nouveau.mail@lspd.test' });
+  assert.equal((await post(agent, edit, edit, { ...base, email: 'nouveau.mail@lspd.test', first_name: 'Autre' })).status, 302);
+  assert.equal((await keep.get('/agent')).status, 200);
 });

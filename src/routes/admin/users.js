@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { destroyUserSessions } from '../../auth/sessions.js';
+import { disableTotp } from '../../auth/totp.js';
 import { generateTempPassword, hashPassword } from '../../auth/passwords.js';
 import { requirePermission } from '../../authz/middleware.js';
 import { canAssignRank, canManageUser, canSetStaffRole } from '../../authz/permissions.js';
@@ -26,7 +27,6 @@ const FormSchema = z.object({
     'Le matricule doit contenir 1 à 10 lettres, chiffres ou tirets.'),
   rank_id: z.string('Le grade est invalide.').regex(ID, RANK_ERROR).transform(Number),
 });
-const EditSchema = FormSchema.omit({ email: true });
 
 const isFounder = (user) => user.staff_role === 'founder';
 const assignableRanks = (db, user) => listRanks(db).filter((r) => canAssignRank(user, r));
@@ -46,11 +46,11 @@ function requestedRole(body) {
 }
 
 // Valide le formulaire (un message par champ) ; le grade doit aussi rester dans l'autorité de l'acteur.
-function readForm(req, schema) {
+function readForm(req) {
   const body = req.body ?? {};
   const values = { email: str(body.email), first_name: str(body.first_name), last_name: str(body.last_name),
     badge: str(body.badge), rank_id: str(body.rank_id), staff_role: str(body.staff_role) };
-  const parsed = schema.safeParse(values);
+  const parsed = FormSchema.safeParse(values);
   const errors = {};
   if (!parsed.success) for (const issue of parsed.error.issues) errors[issue.path[0]] ??= issue.message;
   if (requestedRole(body) === 'invalid') errors.staff_role = 'Le rôle staff est invalide.';
@@ -72,12 +72,17 @@ function forbidStaffRole(req, res, next) {
   return next();
 }
 
-// Unicité vérifiée dans la transaction (synchrone) : aucune course possible avec la contrainte UNIQUE.
-function duplicateErrors(db, { email, badge }, selfId = null) {
+// Grade assignable (si checkRank) et unicité email/matricule ; appelé avant les traitements coûteux puis
+// dans la transaction (synchrone : aucune course possible avec la contrainte UNIQUE).
+function accountErrors(db, actor, data, { selfId = null, checkRank = true } = {}) {
   const errors = {};
-  const byEmail = email === undefined ? undefined : findUserByEmail(db, email);
+  if (checkRank) {
+    const rank = findRank(db, data.rank_id);
+    if (!rank || !canAssignRank(actor, rank)) errors.rank_id = RANK_ERROR;
+  }
+  const byEmail = findUserByEmail(db, data.email);
   if (byEmail && byEmail.id !== selfId) errors.email = 'Cette adresse email est déjà utilisée.';
-  const byBadge = findUserByBadge(db, badge);
+  const byBadge = findUserByBadge(db, data.badge);
   if (byBadge && byBadge.id !== selfId) errors.badge = 'Ce matricule est déjà utilisé.';
   return errors;
 }
@@ -103,22 +108,22 @@ export function userRoutes() {
   router.post('/comptes/nouveau', forbidStaffRole, async (req, res) => {
     const { db, config } = req.app.locals;
     const action = '/admin/comptes/nouveau';
-    const { data, values, errors } = readForm(req, FormSchema);
+    const { data, values, errors } = readForm(req);
     if (!data) return renderForm(req, res, { values, errors, action }, 400);
     const role = requestedRole(req.body) ?? null;
     if (role && !canSetStaffRole(req.user, { id: null, staff_role: null }, role)) {
       return res.page('errors/403', { title: 'Accès refusé' }, 403);
     }
-    const image = await readImage(req);
-    if (image.error) return renderForm(req, res, { values, errors: { image: image.error }, action }, 400);
+    const early = accountErrors(db, req.user, data);
+    if (Object.keys(early).length) return renderForm(req, res, { values, errors: early, action }, 400);
     const password = generateTempPassword();
     const passwordHash = await hashPassword(password);
+    const image = await readImage(req);
+    if (image.error) return renderForm(req, res, { values, errors: { image: image.error }, action }, 400);
     let outcome;
     try {
       outcome = db.transaction(() => {
-        const rank = findRank(db, data.rank_id);
-        if (!rank || !canAssignRank(req.user, rank)) return { errors: { rank_id: RANK_ERROR } };
-        const dup = duplicateErrors(db, data);
+        const dup = accountErrors(db, req.user, data);
         if (Object.keys(dup).length) return { errors: dup };
         const id = createUser(db, { ...data, staff_role: role, password_hash: passwordHash, must_change_password: true });
         if (image.filename) {
@@ -141,7 +146,7 @@ export function userRoutes() {
   });
 
   router.get('/comptes/:id/modifier', loadManageable, (req, res) => {
-    const t = req.managedUser;
+    const t = { ...req.managedUser, photo_upload_id: findUserById(req.app.locals.db, req.managedUser.id).photo_upload_id };
     renderForm(req, res, { target: t, action: `/admin/comptes/${t.id}/modifier`,
       values: { email: t.email, first_name: t.first_name, last_name: t.last_name, badge: t.badge,
         rank_id: String(t.rank_id), staff_role: t.staff_role ?? '' } });
@@ -151,9 +156,10 @@ export function userRoutes() {
     const { db, config } = req.app.locals;
     const current = req.managedUser;
     const action = `/admin/comptes/${current.id}/modifier`;
-    const { data, values, errors } = readForm(req, EditSchema);
-    values.email = current.email;
+    const { data, values, errors } = readForm(req);
     if (!data) return renderForm(req, res, { values, errors, target: current, action }, 400);
+    const early = accountErrors(db, req.user, data, { selfId: current.id, checkRank: data.rank_id !== current.rank_id });
+    if (Object.keys(early).length) return renderForm(req, res, { values, errors: early, target: current, action }, 400);
     const image = await readImage(req);
     if (image.error) return renderForm(req, res, { values, errors: { image: image.error }, target: current, action }, 400);
     const role = requestedRole(req.body);
@@ -164,23 +170,21 @@ export function userRoutes() {
         const fresh = loadSessionUser(db, current.id);
         if (!fresh || !canManageUser(req.user, fresh)) return { gone: true };
         const rankChanged = data.rank_id !== fresh.rank_id;
-        if (rankChanged) {
-          const rank = findRank(db, data.rank_id);
-          if (!rank || !canAssignRank(req.user, rank)) return { errors: { rank_id: RANK_ERROR } };
-        }
         const roleChanged = role !== undefined && role !== fresh.staff_role;
         if (roleChanged && !canSetStaffRole(req.user, fresh, role)) return { forbidden: true };
-        const dup = duplicateErrors(db, data, fresh.id);
+        const dup = accountErrors(db, req.user, data, { selfId: fresh.id, checkRank: rankChanged });
         if (Object.keys(dup).length) return { errors: dup };
-        const fields = { first_name: data.first_name, last_name: data.last_name, badge: data.badge, rank_id: data.rank_id };
+        const emailChanged = data.email !== fresh.email;
+        const fields = { email: data.email, first_name: data.first_name, last_name: data.last_name, badge: data.badge, rank_id: data.rank_id };
         if (roleChanged) fields.staff_role = role;
         const oldPhotoId = image.filename ? findUserById(db, fresh.id).photo_upload_id : null;
         if (image.filename) {
           fields.photo_upload_id = createUpload(db, { filename: image.filename, visibility: 'agents', uploadedBy: req.user.id });
         }
         updateUser(db, fresh.id, fields);
-        if (rankChanged || roleChanged) destroyUserSessions(db, fresh.id);
-        const changes = [rankChanged && 'grade', roleChanged && 'rôle'].filter(Boolean).join(',');
+        if (rankChanged || roleChanged || emailChanged) destroyUserSessions(db, fresh.id);
+        const changes = [rankChanged && 'grade', roleChanged && 'rôle',
+          emailChanged && `email ${fresh.email} → ${data.email}`].filter(Boolean).join(', ');
         logAudit(db, { actorId: req.user.id, action: 'user.update', target: `user:${fresh.id}`,
           details: changes ? `${data.badge} : ${changes}` : data.badge, ip: req.ip });
         return { oldPhotoId };
@@ -231,10 +235,7 @@ export function userRoutes() {
   }, (res, account, secret) => tempPasswordPage(res, { account, password: secret.password }));
 
   accountAction('reinitialiser-2fa', 'user.reset_2fa', {
-    run: (db, id) => {
-      updateUser(db, id, { totp_secret_enc: null, totp_last_step: null });
-      db.prepare('DELETE FROM backup_codes WHERE user_id = ?').run(id);
-    },
+    run: disableTotp,
   }, toList);
 
   return router;

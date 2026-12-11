@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { processImage } from '../../content/images.js';
 import { deleteUpload } from '../../models/uploads.js';
 
-export const IMAGE_ERROR = 'Image invalide : formats acceptés JPEG, PNG ou WebP (2 Mo maximum).';
+const IMAGE_ERROR = 'Image invalide : formats acceptés JPEG, PNG ou WebP (2 Mo maximum).';
 
 // Traite l'image envoyée ; renvoie { filename } ou { error } si elle est refusée, {} s'il n'y en a pas.
 export async function readImage(req) {
