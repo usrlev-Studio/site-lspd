@@ -231,3 +231,57 @@ test('permission retirée à un grade : 403 dès la requête suivante de l\'agen
   assert.equal((await post(agent, form, form, { name: 'Sergeant I', permissions: ['admin.access'] })).status, 302);
   assert.equal((await sgt.get('/admin/annonces')).status, 403);
 });
+
+test('dernier grade : message dédié en GET et POST, avant la validation de la destination', async () => {
+  const { app, db, config } = makeApp();
+  const { agent } = await admin(app, db, config);
+  const keep = rid(db, 'Chief of Police');
+  for (const r of listRanks(db)) {
+    if (r.id === keep) continue;
+    const p = `/admin/grades/${r.id}/supprimer`;
+    assert.equal((await post(agent, p, p, { target_rank_id: String(keep) })).status, 302);
+  }
+  const p = `/admin/grades/${keep}/supprimer`;
+  const get = await agent.get(p);
+  assert.match(get.text, /Impossible de supprimer le dernier grade\./);
+  assert.doesNotMatch(get.text, /<select/);
+  const res = await post(agent, p, p, { target_rank_id: '99999' });
+  assert.equal(res.status, 400);
+  assert.match(res.text, /Impossible de supprimer le dernier grade\./);
+  assert.equal(listRanks(db).length, 1);
+});
+
+test('nom unique sans casse ni accents de casse (Unicode) : création et renommage → 400', async () => {
+  const { app, db, config } = makeApp();
+  const { agent } = await admin(app, db, config);
+  assert.equal((await create(agent, { name: 'SÉCURITÉ INTÉRIEURE', position: '1' })).status, 400);
+  const id = rid(db, 'Cadet');
+  const form = `/admin/grades/${id}/modifier`;
+  assert.equal((await post(agent, form, form, { name: 'sécurité intérieure', permissions: [] })).status, 400);
+  assert.equal(findRank(db, id).name, 'Cadet');
+  assert.equal((await post(agent, form, form, { name: 'CADET', permissions: [] })).status, 302);
+});
+
+test('modifier sans aucun changement : redirection, pas d\'audit', async () => {
+  const { app, db, config } = makeApp();
+  const { agent } = await admin(app, db, config);
+  const id = rid(db, 'Cadet');
+  const form = `/admin/grades/${id}/modifier`;
+  assert.equal((await post(agent, form, form, { name: 'Cadet', permissions: [] })).status, 302);
+  assert.equal(db.prepare("SELECT COUNT(*) c FROM audit_log WHERE action = 'rank.update'").get().c, 0);
+});
+
+test('liste : pas de « Monter » en haut ni de « Descendre » en bas, ni vers un voisin non gérable', async () => {
+  const { app, db, config } = makeApp();
+  const has = (text, id, path) => text.includes(`action="/admin/grades/${id}/${path}"`);
+  const { agent } = await chief(app, db, config);
+  const list = (await agent.get('/admin/grades')).text;
+  assert.equal(has(list, rid(db, 'Cadet'), 'descendre'), false);
+  assert.equal(has(list, rid(db, 'Cadet'), 'monter'), true);
+  assert.equal(has(list, rid(db, 'Assistant Chief'), 'monter'), false);
+  assert.equal(has(list, rid(db, 'Assistant Chief'), 'descendre'), true);
+  const { agent: a } = await admin(app, db, config);
+  const all = (await a.get('/admin/grades')).text;
+  assert.equal(has(all, rid(db, 'Sécurité Intérieure'), 'monter'), false);
+  assert.equal(has(all, rid(db, 'Chief of Police'), 'monter'), true);
+});

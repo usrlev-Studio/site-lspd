@@ -10,6 +10,7 @@ const NOT_FOUND = { title: 'Page introuvable' };
 const FORBIDDEN = { title: 'Accès refusé' };
 const NAME_TAKEN = 'Ce nom de grade est déjà utilisé.';
 const POSITION_ERROR = 'La position est invalide.';
+const LAST_RANK = 'Impossible de supprimer le dernier grade.';
 const PERMISSION_ERROR = 'Une permission est inconnue.';
 
 const NameSchema = z.string('Le nom est invalide.').trim().min(1, 'Le nom est obligatoire.')
@@ -50,8 +51,10 @@ export function rankRoutes() {
   router.use('/grades', requirePermission('ranks.manage'));
 
   router.get('/grades', (req, res) => {
-    const ranks = listRanks(req.app.locals.db).reverse()
-      .map((r) => ({ ...r, manageable: canManageRank(req.user, r) }));
+    const all = listRanks(req.app.locals.db);
+    const ranks = all.map((r, i) => ({ ...r, manageable: canManageRank(req.user, r),
+      canMoveUp: i < all.length - 1 && canManageRank(req.user, all[i + 1]),
+      canMoveDown: i > 0 && canManageRank(req.user, all[i - 1]) })).reverse();
     res.page('admin/ranks/list', { title: 'Grades', ranks });
   });
 
@@ -107,12 +110,14 @@ export function rankRoutes() {
       if (!canGrantPermissions(req.user, perms.filter((p) => !fresh.permissions.includes(p)))) return { status: 403 };
       const next = inOrder([...fresh.permissions.filter((p) => !held.has(p)), ...perms.filter((p) => held.has(p))]);
       if (rankNameTaken(db, name.data, fresh.id)) return { errors: { name: NAME_TAKEN } };
-      updateRank(db, fresh.id, { name: name.data, permissions: next });
       const added = next.filter((p) => !fresh.permissions.includes(p));
       const removed = fresh.permissions.filter((p) => !next.includes(p));
       const changes = [fresh.name !== name.data && `nom ${fresh.name} → ${name.data}`, added.length && `+${added.join(', +')}`,
         removed.length && `-${removed.join(', -')}`].filter(Boolean).join(' ; ');
-      auditRank(req, 'rank.update', fresh.id, changes ? `${name.data} : ${changes}` : name.data);
+      if (changes) {
+        updateRank(db, fresh.id, { name: name.data, permissions: next });
+        auditRank(req, 'rank.update', fresh.id, `${name.data} : ${changes}`);
+      }
       return {};
     })();
     if (outcome.status) return deny(res, outcome.status);
@@ -137,14 +142,20 @@ export function rankRoutes() {
 
   const destinations = (req) => listRanks(req.app.locals.db).filter((r) => r.id !== req.rank.id && canManageRank(req.user, r));
 
-  router.get('/grades/:id/supprimer', loadRank({ strict: true }), (req, res) =>
-    res.page('admin/ranks/delete', { title: 'Supprimer le grade', rank: req.rank, destinations: destinations(req), error: null }));
+  const isLast = (req) => listRanks(req.app.locals.db).length < 2;
+
+  router.get('/grades/:id/supprimer', loadRank({ strict: true }), (req, res) => {
+    const last = isLast(req);
+    res.page('admin/ranks/delete', { title: 'Supprimer le grade', rank: req.rank, destinations: destinations(req),
+      error: last ? LAST_RANK : null, last });
+  });
 
   router.post('/grades/:id/supprimer', loadRank({ strict: true }), (req, res) => {
     const { db } = req.app.locals;
     const raw = req.body?.target_rank_id;
     const refuse = (error) => res.page('admin/ranks/delete', { title: 'Supprimer le grade', rank: req.rank,
-      destinations: destinations(req), error }, 400);
+      destinations: destinations(req), error, last: isLast(req) }, 400);
+    if (isLast(req)) return refuse(LAST_RANK);
     if (typeof raw !== 'string' || !ID.test(raw)) return refuse('Choisissez le grade de destination des agents.');
     const outcome = db.transaction(() => {
       const fresh = findRank(db, req.rank.id);
@@ -152,7 +163,7 @@ export function rankRoutes() {
       if (!fresh) return { status: 404 };
       if (!target || target.id === fresh.id) return { error: 'Le grade de destination est invalide.' };
       if (!canManageRank(req.user, fresh) || !canManageRank(req.user, target)) return { status: 403 };
-      if (!deleteRank(db, fresh.id, target.id)) return { error: 'Impossible de supprimer le dernier grade.' };
+      deleteRank(db, fresh.id, target.id);
       auditRank(req, 'rank.delete', fresh.id, `${fresh.name} → agents vers ${target.name}`);
       return {};
     })();

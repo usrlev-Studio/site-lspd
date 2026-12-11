@@ -4,8 +4,11 @@ export const listRanks = (db) => db.prepare('SELECT * FROM ranks ORDER BY positi
 export const findRank = (db, id) => parse(db.prepare('SELECT * FROM ranks WHERE id = ?').get(id));
 export const findRankByName = (db, name) => parse(db.prepare('SELECT * FROM ranks WHERE name = ?').get(name));
 
+const nameKey = (name) => name.normalize('NFC').toLocaleLowerCase('fr');
+
+// Unicité sans casse (accents compris), le grade `exceptId` étant exclu de la comparaison.
 export const rankNameTaken = (db, name, exceptId = null) =>
-  db.prepare('SELECT 1 FROM ranks WHERE name = ? COLLATE NOCASE AND id IS NOT ?').get(name, exceptId) !== undefined;
+  listRanks(db).some((r) => r.id !== exceptId && nameKey(r.name) === nameKey(name));
 
 // Décale les positions de `delta` (±1) pour celles >= from ; deux temps via des valeurs négatives (UNIQUE(position)).
 function shiftPositions(db, from, delta) {
@@ -44,7 +47,6 @@ export const moveRank = (db, id, direction) => db.transaction(() => {
 export const deleteRank = (db, id, targetRankId) => db.transaction(() => {
   const rank = findRank(db, id);
   if (!rank || id === targetRankId || !findRank(db, targetRankId)) return false;
-  if (db.prepare('SELECT COUNT(*) AS n FROM ranks').get().n < 2) return false;
   const successor = db.prepare('SELECT id FROM ranks WHERE position > ? ORDER BY position LIMIT 1').get(rank.position)
     ?? db.prepare('SELECT id FROM ranks WHERE id != ? ORDER BY position DESC LIMIT 1').get(id);
   db.prepare('UPDATE users SET rank_id = ? WHERE rank_id = ?').run(targetRankId, id);

@@ -115,3 +115,5 @@ main.container { flex: 1; padding-top: 2rem; padding-bottom: 2rem; }
 .rank-block { margin-top: 1rem; }
 .rank-block .section-title { margin-top: 0; }
 .temp-password { font-size: 1.5rem; text-align: center; padding: 1rem; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; user-select: all; }
+.form-card fieldset.permissions { margin: 1rem 0 0; padding: 0; border: 0; min-width: 0; }
+.form-card fieldset.permissions legend { padding: 0; font-family: var(--mono); font-size: 0.8rem; color: var(--muted); }

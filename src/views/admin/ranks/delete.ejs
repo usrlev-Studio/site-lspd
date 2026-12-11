@@ -3,13 +3,15 @@
   <p>Les agents de ce grade seront déplacés vers le grade choisi. Les documents réservés à ce grade passeront au grade immédiatement supérieur.</p>
   <form method="post" action="/admin/grades/<%= rank.id %>/supprimer">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <% if (!last) { %>
     <label for="target_rank_id">Grade de destination des agents</label>
     <select id="target_rank_id" name="target_rank_id" required>
       <option value="">Choisir un grade</option>
       <% destinations.forEach((r) => { %><option value="<%= r.id %>"><%= r.name %></option><% }) %>
     </select>
+    <% } %>
     <% if (error) { %><p class="form-error" role="alert"><%= error %></p><% } %>
-    <button type="submit" class="button danger">Supprimer le grade</button>
+    <% if (!last) { %><button type="submit" class="button danger">Supprimer le grade</button><% } %>
     <a href="/admin/grades">Annuler</a>
   </form>
 </section>
