@@ -5,7 +5,7 @@ const SELECT = `SELECT a.*, u.first_name AS author_first_name, u.last_name AS au
     r.name AS author_rank_name, r.position AS author_rank_position, u.staff_role AS author_staff_role
   FROM announcements a JOIN users u ON u.id = a.author_id JOIN ranks r ON r.id = u.rank_id`;
 
-export function listAnnouncements(db, { visibility, limit, offset }) {
+function listAnnouncements(db, { visibility, limit, offset }) {
   const where = visibility === 'public' ? "WHERE a.visibility = 'public'" : '';
   return db.prepare(`${SELECT} ${where} ORDER BY a.created_at DESC, a.id DESC LIMIT ? OFFSET ?`).all(limit, offset);
 }

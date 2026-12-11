@@ -4,12 +4,10 @@ import { join } from 'node:path';
 import multer from 'multer';
 import sharp from 'sharp';
 
-export const imageUpload = multer({
+const parseSingle = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 50, fieldSize: 200 * 1024, parts: 51, fieldNameSize: 100 },
-});
-
-const parseSingle = imageUpload.single('image');
+}).single('image');
 
 // Multipart global, réservé aux sessions authentifiées (un anonyme n'est jamais bufferisé : le CSRF le refusera).
 // Toute erreur de format multipart (hors MulterError) devient un 400 exposé, sans trace.
