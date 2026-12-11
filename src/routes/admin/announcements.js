@@ -1,15 +1,13 @@
-import { rm } from 'node:fs/promises';
-import { join } from 'node:path';
 import { Router } from 'express';
 import { z } from 'zod';
 import { requireAnyPermission, requirePermission } from '../../authz/middleware.js';
 import { authorityOf, canEditAnnouncement } from '../../authz/permissions.js';
-import { processImage } from '../../content/images.js';
 import { renderMarkdown } from '../../content/markdown.js';
 import { logAudit } from '../../models/audit.js';
 import { announcementPage, createAnnouncement, deleteAnnouncement, findAnnouncement, findAnnouncementImage, updateAnnouncement }
   from '../../models/announcements.js';
-import { createUpload, deleteUpload, setUploadVisibility } from '../../models/uploads.js';
+import { createUpload, setUploadVisibility } from '../../models/uploads.js';
+import { discardFile, readImage, removeUploadQuietly } from './uploads.js';
 
 const ID = /^[1-9][0-9]{0,9}$/;
 const BODY_MAX = 20_000;
@@ -26,19 +24,9 @@ const FormSchema = z.object({
 
 const GONE = new Error('Annonce supprimée pendant la modification');
 const KINDS = ['annonce', 'info', 'actu'];
-const IMAGE_ERROR = 'Image invalide : formats acceptés JPEG, PNG ou WebP (2 Mo maximum).';
 
 const authorOf = (a) => ({ staff_role: a.author_staff_role, rank_position: a.author_rank_position });
 const canEdit = (user, a) => canEditAnnouncement(user, authorityOf(authorOf(a)), a.author_id);
-// Nettoyage best-effort : son propre échec ne doit jamais masquer l'erreur d'origine.
-async function discardFile(uploadsDir, filename) {
-  try {
-    await rm(join(uploadsDir, filename), { force: true });
-  } catch (err) {
-    console.error(err);
-  }
-}
-
 // Charge l'annonce et vérifie les droits : 404 (id inconnu/malformé) puis 403.
 function loadEditable(req, res, next) {
   const found = ID.test(req.params.id) ? findAnnouncement(req.app.locals.db, Number(req.params.id)) : undefined;
@@ -67,17 +55,6 @@ function readForm(req) {
   const errors = {};
   for (const issue of parsed.error.issues) errors[issue.path[0]] ??= issue.message;
   return { errors, values };
-}
-
-// Traite l'image envoyée ; renvoie { filename } ou { error } si elle est refusée.
-async function readImage(req) {
-  if (!req.file) return {};
-  try {
-    return await processImage(req.file.buffer, { uploadsDir: req.app.locals.config.uploadsDir });
-  } catch (err) {
-    if (err.status === 400) return { error: IMAGE_ERROR };
-    throw err;
-  }
 }
 
 export function announcementRoutes() {
@@ -183,13 +160,4 @@ export function announcementRoutes() {
   });
 
   return router;
-}
-
-// Après validation de la base : un fichier qui ne se supprime pas ne doit pas faire échouer l'action.
-function removeUploadQuietly(db, uploadsDir, id) {
-  try {
-    deleteUpload(db, uploadsDir, id);
-  } catch (err) {
-    console.error(err);
-  }
 }

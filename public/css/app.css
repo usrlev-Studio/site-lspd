@@ -107,3 +107,11 @@ main.container { flex: 1; padding-top: 2rem; padding-bottom: 2rem; }
 .form-card .check input { width: auto; margin: 0; }
 .button-secondary { background: var(--border); margin-left: 0.5rem; margin-right: 0.75rem; }
 .preview { margin-top: 1.25rem; }
+.avatar { display: block; width: 48px; height: 48px; border-radius: 50%; object-fit: cover; border: 1px solid var(--border); }
+.form-card .avatar { width: 96px; height: 96px; margin-top: 0.75rem; }
+.avatar-empty { background: var(--bg); }
+.roster { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0.75rem; }
+.roster-agent { display: flex; align-items: center; gap: 0.75rem; }
+.rank-block { margin-top: 1rem; }
+.rank-block .section-title { margin-top: 0; }
+.temp-password { font-size: 1.5rem; text-align: center; padding: 1rem; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; user-select: all; }

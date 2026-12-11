@@ -3,12 +3,22 @@ import { requireAuth } from '../authz/middleware.js';
 import { canReadPage } from '../authz/permissions.js';
 import { announcementPage } from '../models/announcements.js';
 import { findPageBySlug, listPages } from '../models/pages.js';
+import { listRanks } from '../models/ranks.js';
+import { listActiveUsersByRank } from '../models/users.js';
 
 const SLUG = /^[a-z0-9-]{1,90}$/;
 
 export function agentRoutes() {
   const router = Router();
   router.get('/agent', requireAuth, (req, res) => res.page('agent/home', { title: 'Espace agent' }));
+  // Le rôle staff et l'email ne quittent jamais la requête : seules les colonnes d'affichage sont copiées.
+  router.get('/agent/hierarchie', requireAuth, (req, res) => {
+    const { db } = req.app.locals;
+    const agents = listActiveUsersByRank(db).map((u) => ({ rank_id: u.rank_id, first_name: u.first_name,
+      last_name: u.last_name, badge: u.badge, photo_upload_id: u.photo_upload_id }));
+    const ranks = listRanks(db).reverse().map((r) => ({ name: r.name, agents: agents.filter((a) => a.rank_id === r.id) }));
+    res.page('agent/hierarchy', { title: 'Hiérarchie', ranks });
+  });
   router.get('/agent/annonces', requireAuth, (req, res) => {
     const pager = announcementPage(req.app.locals.db, 'all', req.query.page);
     res.page('agent/announcements', { title: 'Annonces', pager, basePath: '/agent/annonces' });

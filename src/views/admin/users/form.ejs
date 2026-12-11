@@ -1,0 +1,51 @@
+<section class="card form-card wide">
+  <h1><%= target ? 'Modifier le compte' : 'Nouveau compte' %></h1>
+  <form method="post" action="<%= action %>" enctype="multipart/form-data">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <% if (target) { %>
+      <p class="mono muted"><%= values.email %></p>
+    <% } else { %>
+      <label for="email">Adresse email</label>
+      <input id="email" name="email" type="email" maxlength="254" required value="<%= values.email %>">
+      <% if (errors.email) { %><p class="form-error" role="alert"><%= errors.email %></p><% } %>
+    <% } %>
+
+    <label for="first_name">Prénom</label>
+    <input id="first_name" name="first_name" type="text" maxlength="40" required value="<%= values.first_name %>">
+    <% if (errors.first_name) { %><p class="form-error" role="alert"><%= errors.first_name %></p><% } %>
+
+    <label for="last_name">Nom</label>
+    <input id="last_name" name="last_name" type="text" maxlength="40" required value="<%= values.last_name %>">
+    <% if (errors.last_name) { %><p class="form-error" role="alert"><%= errors.last_name %></p><% } %>
+
+    <label for="badge">Matricule</label>
+    <input id="badge" name="badge" type="text" maxlength="10" pattern="[A-Za-z0-9\-]{1,10}" required value="<%= values.badge %>">
+    <% if (errors.badge) { %><p class="form-error" role="alert"><%= errors.badge %></p><% } %>
+
+    <label for="rank_id">Grade</label>
+    <select id="rank_id" name="rank_id" required>
+      <% if (!target) { %><option value="">Choisir un grade</option><% } %>
+      <% ranks.forEach((r) => { %><option value="<%= r.id %>"<%= values.rank_id === String(r.id) ? ' selected' : '' %>><%= r.name %></option><% }) %>
+    </select>
+    <% if (errors.rank_id) { %><p class="form-error" role="alert"><%= errors.rank_id %></p><% } %>
+
+    <% if (showStaffRole) { %>
+      <label for="staff_role">Rôle staff</label>
+      <select id="staff_role" name="staff_role">
+        <option value=""<%= values.staff_role === '' ? ' selected' : '' %>>Aucun</option>
+        <option value="admin"<%= values.staff_role === 'admin' ? ' selected' : '' %>>Admin</option>
+      </select>
+      <% if (errors.staff_role) { %><p class="form-error" role="alert"><%= errors.staff_role %></p><% } %>
+    <% } %>
+
+    <label for="image">Photo (optionnelle, JPEG/PNG/WebP, 2 Mo maximum)</label>
+    <input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp">
+    <% if (errors.image) { %><p class="form-error" role="alert"><%= errors.image %></p><% } %>
+    <% if (target && target.photo_upload_id) { %>
+      <img class="avatar" src="/media/<%= target.photo_upload_id %>" alt="Photo actuelle" width="96" height="96">
+    <% } %>
+
+    <button type="submit" class="button">Enregistrer</button>
+    <a href="/admin/comptes">Annuler</a>
+  </form>
+</section>

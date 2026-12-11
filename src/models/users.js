@@ -2,6 +2,7 @@ const UPDATABLE = new Set(['email', 'first_name', 'last_name', 'badge', 'rank_id
   'must_change_password', 'totp_secret_enc', 'totp_last_step', 'active', 'failed_logins', 'locked_until', 'photo_upload_id']);
 
 export const findUserByEmail = (db, email) => db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+export const findUserByBadge = (db, badge) => db.prepare('SELECT id FROM users WHERE badge = ?').get(badge);
 export const findUserById = (db, id) => db.prepare('SELECT * FROM users WHERE id = ?').get(id);
 
 export function loadSessionUser(db, id) {
@@ -32,7 +33,7 @@ export function updateUser(db, id, fields) {
 }
 
 const LIST_SQL = `SELECT u.id, u.email, u.first_name, u.last_name, u.badge, u.rank_id, r.name AS rank_name,
-    r.position AS rank_position, u.staff_role, u.active
+    r.position AS rank_position, u.staff_role, u.active, u.photo_upload_id
   FROM users u JOIN ranks r ON r.id = u.rank_id`;
 
 export const listUsers = (db) => db.prepare(`${LIST_SQL} ORDER BY r.position DESC, u.last_name, u.first_name`).all();
