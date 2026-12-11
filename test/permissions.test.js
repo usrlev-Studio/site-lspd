@@ -50,6 +50,8 @@ test('authorityOf : max(staff, grade), 0 sans utilisateur', () => {
   assert.equal(authorityOf(sergeant), 5);
   assert.equal(authorityOf(admin), 1_000_000);
   assert.equal(authorityOf(founder), 2_000_000);
+  assert.equal(authorityOf({ staff_role: null }), 0);
+  assert.equal(authorityOf({ staff_role: 'admin' }), 1_000_000);
 });
 
 test('Cadet sans permission', () => {
@@ -71,6 +73,7 @@ test('canManageUser : table de cas', () => {
   assert.equal(canManageUser(admin, founder), false);
   assert.equal(canManageUser(chief, founder), false);
   assert.equal(canManageUser(admin, admin), false);
+  assert.equal(canManageUser(chief, { ...captain, id: chief.id }), false);
   assert.equal(canManageUser(null, cadet), false);
   assert.equal(canManageUser(chief, null), false);
 });
@@ -111,6 +114,7 @@ test('canSetStaffRole : fondateur uniquement', () => {
 test('canReadPage', () => {
   const officer1 = agent(2);
   assert.equal(canReadPage(officer1, 1), true);
+  assert.equal(canReadPage(officer1, 2), true);
   assert.equal(canReadPage(officer1, 5), false);
   assert.equal(canReadPage(admin, 13), true);
   assert.equal(canReadPage(cadet, null), true);
@@ -153,4 +157,8 @@ test('requirePermission et res.locals.can (routes)', async () => {
   assert.equal(res.status, 200);
   assert.equal(res.text, 'ok');
   assert.deepEqual((await ok.get('/t/can')).body, { pages: true, admin: false });
+});
+
+test('requirePermission refuse une permission inconnue à la construction', () => {
+  assert.throws(() => requirePermission('root'), /Permission inconnue/);
 });
