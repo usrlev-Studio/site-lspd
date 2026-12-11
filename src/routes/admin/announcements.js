@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { Router } from 'express';
 import { z } from 'zod';
 import { requirePermission } from '../../authz/middleware.js';
-import { authorityOf, canEditAnnouncement } from '../../authz/permissions.js';
+import { authorityOf, canEditAnnouncement, hasPermission } from '../../authz/permissions.js';
 import { processImage } from '../../content/images.js';
 import { renderMarkdown } from '../../content/markdown.js';
 import { logAudit } from '../../models/audit.js';
@@ -81,7 +81,14 @@ async function readImage(req) {
 
 export function announcementRoutes() {
   const router = Router();
-  router.use(['/annonces', '/apercu'], requirePermission('announcements.manage'));
+  router.use('/annonces', requirePermission('announcements.manage'));
+
+  // L'aperçu sert aussi au formulaire des documents : annonces OU pages suffisent.
+  router.use('/apercu', (req, res, next) => {
+    if (!req.user) return res.redirect('/connexion');
+    if (hasPermission(req.user, 'announcements.manage') || hasPermission(req.user, 'pages.manage')) return next();
+    return res.page('errors/403', { title: 'Accès refusé' }, 403);
+  });
 
   router.post('/apercu', (req, res) => {
     const md = req.body?.body_md;
