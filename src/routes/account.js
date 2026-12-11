@@ -1,0 +1,126 @@
+import { Router } from 'express';
+import { requireAuth } from '../authz/middleware.js';
+import { hasPermission } from '../authz/permissions.js';
+import { hashPassword, verifyPassword, verifyDummy, validateNewPassword } from '../auth/passwords.js';
+import { reserveAttempt, confirmSuccess } from '../auth/lockout.js';
+import { destroyUserSessions, setPendingTotp } from '../auth/sessions.js';
+import { describeSecret, decryptSecret, encryptSecret, enableTotp, disableTotp, generateBackupCodes,
+  generateTotpSetup } from '../auth/totp.js';
+import { findUserById, loadSessionUser, updateUser } from '../models/users.js';
+import { logAudit } from '../models/audit.js';
+
+const MAX_PASSWORD = 128;
+const WRONG_PASSWORD = 'Mot de passe actuel incorrect.';
+
+// Vérifie le mot de passe du compte connecté, avec le même verrou par compte que la connexion.
+async function checkOwnPassword(db, user, given) {
+  if (typeof given !== 'string' || given.length === 0 || given.length > MAX_PASSWORD) {
+    await verifyDummy('');
+    return false;
+  }
+  const reserved = reserveAttempt(db, user);
+  if (reserved === null) {
+    await verifyDummy(given);
+    return false;
+  }
+  return await verifyPassword(user.password_hash, given) && confirmSuccess(db, user, reserved);
+}
+
+export function accountRoutes() {
+  const router = Router();
+  router.use('/compte', requireAuth);
+
+  // Les données du compte sont relues : la page reflète l'état après modification.
+  const accountPage = (req, res, extras = {}, status = 200) => {
+    res.locals.user = loadSessionUser(req.app.locals.db, req.user.id);
+    return res.page('agent/account', { title: 'Mon compte', canDisable2fa: !hasPermission(res.locals.user, 'admin.access'),
+      ...extras }, status);
+  };
+
+  const passwordPage = (res, error, status = 400) =>
+    res.page('auth/change-password', { title: 'Changer le mot de passe', error }, status);
+
+  router.get('/compte', (req, res) => accountPage(req, res));
+
+  router.get('/compte/mot-de-passe', (req, res) => passwordPage(res, undefined, 200));
+
+  router.post('/compte/mot-de-passe', async (req, res, next) => {
+    try {
+      const { db } = req.app.locals;
+      const user = findUserById(db, req.user.id);
+      const { old_password: oldPassword, new_password: next1, confirm_password: next2 } = req.body ?? {};
+      if (!req.user.must_change_password && !await checkOwnPassword(db, user, oldPassword)) {
+        return passwordPage(res, WRONG_PASSWORD, 401);
+      }
+      if (typeof next1 !== 'string' || next1 !== next2) return passwordPage(res, 'Les deux mots de passe ne correspondent pas.');
+      const invalid = validateNewPassword(next1, { email: user.email });
+      if (invalid) return passwordPage(res, invalid);
+      if (await verifyPassword(user.password_hash, next1)) {
+        return passwordPage(res, "Le nouveau mot de passe doit différer de l'ancien.");
+      }
+      updateUser(db, user.id, { password_hash: await hashPassword(next1), must_change_password: 0 });
+      destroyUserSessions(db, user.id, { exceptIdHash: req.session.idHash });
+      logAudit(db, { actorId: user.id, action: 'account.password_changed', ip: req.ip });
+      return accountPage(req, res, { notice: 'Mot de passe modifié. Vos autres sessions ont été fermées.' });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  // Le secret en attente (chiffré) vit dans la session jusqu'à la confirmation par un code valide.
+  const setupPage = async (req, res, pendingEnc, error, status = 200) => {
+    const { secret, qrDataUrl } = await describeSecret(req.user.email, decryptSecret(req.app.locals.config.totpKey, pendingEnc));
+    return res.page('auth/2fa-setup', { title: 'Activer la double authentification', secret, qrDataUrl, error }, status);
+  };
+
+  router.get('/compte/2fa/activer', async (req, res, next) => {
+    try {
+      if (req.user.totp_enabled) return res.redirect('/compte');
+      let pendingEnc = req.session.pendingTotpEnc;
+      if (!pendingEnc) {
+        pendingEnc = encryptSecret(req.app.locals.config.totpKey, (await generateTotpSetup(req.user.email)).secret);
+        setPendingTotp(req, pendingEnc);
+      }
+      return await setupPage(req, res, pendingEnc);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.post('/compte/2fa/activer', async (req, res, next) => {
+    try {
+      const { db, config } = req.app.locals;
+      const pendingEnc = req.session.pendingTotpEnc;
+      if (req.user.totp_enabled || !pendingEnc) return res.redirect('/compte/2fa/activer');
+      if (!await enableTotp(db, req.user.id, pendingEnc, req.body?.code, config.totpKey)) {
+        return await setupPage(req, res, pendingEnc, 'Code invalide. Réessayez avec le code actuel de votre application.', 400);
+      }
+      setPendingTotp(req, null);
+      const codes = generateBackupCodes(db, req.user.id);
+      logAudit(db, { actorId: req.user.id, action: 'account.2fa_enabled', ip: req.ip });
+      return res.page('auth/2fa-setup', { title: 'Double authentification activée', codes });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.post('/compte/2fa/desactiver', async (req, res, next) => {
+    try {
+      const { db } = req.app.locals;
+      if (hasPermission(req.user, 'admin.access')) {
+        return accountPage(req, res, { error: 'La double authentification est obligatoire pour votre compte.' }, 403);
+      }
+      if (!req.user.totp_enabled) return res.redirect('/compte');
+      if (!await checkOwnPassword(db, findUserById(db, req.user.id), req.body?.password)) {
+        return accountPage(req, res, { error: WRONG_PASSWORD }, 401);
+      }
+      disableTotp(db, req.user.id);
+      logAudit(db, { actorId: req.user.id, action: 'account.2fa_disabled', ip: req.ip });
+      return accountPage(req, res, { notice: 'Double authentification désactivée.' });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  return router;
+}

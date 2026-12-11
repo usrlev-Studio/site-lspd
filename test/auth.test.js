@@ -195,7 +195,8 @@ test('requêtes parallèles : le verrou tient, le bon mot de passe est refusé',
   const token = csrfFrom(await agent.get('/connexion'));
   const send = (password) => request(app).post('/connexion').set('Cookie', agent.jar.getCookies({ path: '/', domain: '127.0.0.1', script: false, secure: false }).toValueString())
     .type('form').send({ _csrf: token, email: u.email, password });
-  const res = await Promise.all([...Array(8).fill('mauvais'), u.password].map(send));
+  for (let i = 0; i < 4; i++) assert.equal((await send('mauvais')).status, 401);
+  const res = await Promise.all([...Array(3).fill('mauvais'), u.password].map(send));
   assert.ok(res.every((r) => r.status === 401), res.map((r) => r.status).join());
   const row = findUserById(db, u.id);
   assert.ok(row.failed_logins >= 5);
@@ -230,20 +231,8 @@ test('/agent exige une session authentifiée', async () => {
   assert.match(res.text, /Agent/);
 });
 
-test('compte avec 2FA ou admin.access : état pending_2fa, redirection /connexion/2fa, pas d\'accès', async () => {
+test('compte avec 2FA : état pending_2fa, redirection /connexion/2fa', async () => {
   const { app, db } = makeApp();
-  const admin = await createTestUser(db, { staff_role: 'admin' });
-  const agent = request.agent(app);
-  const page = await agent.get('/connexion');
-  const res = await agent.post('/connexion').type('form')
-    .send({ _csrf: csrfFrom(page), email: admin.email, password: admin.password });
-  assert.equal(res.status, 302);
-  assert.equal(res.headers.location, '/connexion/2fa');
-  assert.equal(db.prepare('SELECT state FROM sessions').get().state, 'pending_2fa');
-  const blocked = await agent.get('/agent');
-  assert.equal(blocked.status, 302);
-  assert.equal(blocked.headers.location, '/connexion');
-
   const withTotp = await createTestUser(db);
   db.prepare("UPDATE users SET totp_secret_enc = 'x' WHERE id = ?").run(withTotp.id);
   const r2 = await tryLogin(app, withTotp.email, withTotp.password);

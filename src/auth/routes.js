@@ -2,11 +2,12 @@ import { Router } from 'express';
 import { verifyPassword, verifyDummy } from './passwords.js';
 import { reserveAttempt, confirmSuccess } from './lockout.js';
 import { startSession, destroySession } from './sessions.js';
-import { findUserByEmail, loadSessionUser } from '../models/users.js';
-import { hasPermission } from '../authz/permissions.js';
+import { verifySecondFactor } from './totp.js';
+import { findUserByEmail, findUserById, loadSessionUser } from '../models/users.js';
 import { logAudit } from '../models/audit.js';
 
 const GENERIC_ERROR = 'Identifiants invalides.';
+const GENERIC_2FA_ERROR = 'Code invalide.';
 const MAX_EMAIL = 254;
 const MAX_PASSWORD = 128;
 
@@ -30,7 +31,7 @@ async function checkCredentials(db, email, password, ip) {
   return null;
 }
 
-export function authRoutes({ loginLimiter, pageLimiter }) {
+export function authRoutes({ loginLimiter, twoFactorLimiter, pageLimiter }) {
   const router = Router();
 
   router.get('/connexion', pageLimiter, (req, res) => {
@@ -49,10 +50,36 @@ export function authRoutes({ loginLimiter, pageLimiter }) {
           email: typeof email === 'string' ? email.slice(0, MAX_EMAIL) : '' }, 401);
       }
       const sessionUser = loadSessionUser(db, user.id);
-      const needs2fa = sessionUser.totp_enabled || hasPermission(sessionUser, 'admin.access');
+      const needs2fa = sessionUser.totp_enabled;
       startSession(req, res, { userId: user.id, state: needs2fa ? 'pending_2fa' : 'authenticated' });
       logAudit(db, { actorId: user.id, action: 'auth.login', ip: req.ip });
       return res.redirect(needs2fa ? '/connexion/2fa' : '/agent');
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.get('/connexion/2fa', pageLimiter, (req, res) => {
+    if (req.session?.state !== 'pending_2fa') return res.redirect('/connexion');
+    return res.page('auth/2fa', { title: 'Double authentification' });
+  });
+
+  // Chaque essai passe par le verrou du compte (réservé avant vérification) en plus du limiteur par IP.
+  router.post('/connexion/2fa', twoFactorLimiter, async (req, res, next) => {
+    try {
+      if (req.session?.state !== 'pending_2fa') return res.redirect('/connexion');
+      const { db, config } = req.app.locals;
+      const user = findUserById(db, req.session.userId);
+      const reserved = user?.active && user.totp_secret_enc ? reserveAttempt(db, user) : null;
+      const ok = reserved !== null && await verifySecondFactor(db, user, req.body?.code, config.totpKey)
+        && confirmSuccess(db, user, reserved);
+      if (!ok) {
+        logAudit(db, { actorId: user?.id ?? null, action: 'auth.2fa_failed', ip: req.ip });
+        return res.page('auth/2fa', { title: 'Double authentification', error: GENERIC_2FA_ERROR }, 401);
+      }
+      startSession(req, res, { userId: user.id, state: 'authenticated' });
+      logAudit(db, { actorId: user.id, action: 'auth.2fa', ip: req.ip });
+      return res.redirect('/agent');
     } catch (err) {
       return next(err);
     }

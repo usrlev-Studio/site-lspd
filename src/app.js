@@ -4,9 +4,11 @@ import { fileURLToPath } from 'node:url';
 import { pageRenderer } from './render.js';
 import { sessionMiddleware } from './auth/sessions.js';
 import { csrfProtection } from './auth/csrf.js';
+import { enforceAccountGates } from './authz/middleware.js';
 import { createLimiter } from './auth/rateLimit.js';
 import { authRoutes } from './auth/routes.js';
 import { agentRoutes } from './routes/agent.js';
+import { accountRoutes } from './routes/account.js';
 
 const CSP = {
   'default-src': ["'self'"],
@@ -39,10 +41,13 @@ export function createApp({ db, config, routes }) {
 
   app.use(sessionMiddleware({ db, config }));
   app.use(csrfProtection);
+  app.use(enforceAccountGates);
 
   app.get('/', (req, res) => res.page('public/home', { title: 'Accueil' }));
-  app.use(authRoutes({ loginLimiter: createLimiter({ limit: 10 }), pageLimiter: createLimiter({ limit: 60 }) }));
+  app.use(authRoutes({ loginLimiter: createLimiter({ limit: 10 }), twoFactorLimiter: createLimiter({ limit: 10 }),
+    pageLimiter: createLimiter({ limit: 60 }) }));
   app.use(agentRoutes());
+  app.use(accountRoutes());
   routes?.(app);
 
   app.use((req, res) => res.page('errors/404', { title: 'Page introuvable' }, 404));

@@ -3,6 +3,7 @@ import { loadSessionUser } from '../models/users.js';
 import { newCsrfToken } from './csrf.js';
 
 const ANON_TTL_MS = 3_600_000;
+const PENDING_2FA_TTL_MS = 600_000;
 const IDLE_TTL_MS = 2 * 3_600_000;
 const ABSOLUTE_TTL_MS = 12 * 3_600_000;
 const TOUCH_INTERVAL_MS = 60_000;
@@ -23,9 +24,10 @@ function readToken(req, name) {
   return undefined;
 }
 
-const isExpired = (row, now) => (row.state === 'authenticated'
-  ? now - row.last_seen_at > IDLE_TTL_MS || now - row.created_at > ABSOLUTE_TTL_MS
-  : now - row.created_at > ANON_TTL_MS);
+const isExpired = (row, now) => {
+  if (row.state === 'authenticated') return now - row.last_seen_at > IDLE_TTL_MS || now - row.created_at > ABSOLUTE_TTL_MS;
+  return now - row.created_at > (row.state === 'pending_2fa' ? PENDING_2FA_TTL_MS : ANON_TTL_MS);
+};
 
 export function sessionMiddleware({ db, config }) {
   const spec = cookieSpec(config);
@@ -34,7 +36,6 @@ export function sessionMiddleware({ db, config }) {
   const touch = db.prepare('UPDATE sessions SET last_seen_at = ? WHERE id_hash = ?');
 
   return (req, res, next) => {
-    req.cookieSpec = spec;
     res.locals.user = undefined;
     res.locals.csrfToken = undefined;
     const token = readToken(req, spec.name);
@@ -45,17 +46,20 @@ export function sessionMiddleware({ db, config }) {
       remove.run(row.id_hash);
       return next();
     }
-    if (row.state === 'authenticated') {
+    if (row.state !== 'anon') {
       const user = loadSessionUser(db, row.user_id);
       if (!user?.active) {
         remove.run(row.id_hash);
         return next();
       }
-      req.user = user;
-      res.locals.user = user;
-      if (now - row.last_seen_at > TOUCH_INTERVAL_MS) touch.run(now, row.id_hash);
+      if (row.state === 'authenticated') {
+        req.user = user;
+        res.locals.user = user;
+        if (now - row.last_seen_at > TOUCH_INTERVAL_MS) touch.run(now, row.id_hash);
+      }
     }
-    req.session = { idHash: row.id_hash, state: row.state, csrfToken: row.csrf_token, userId: row.user_id };
+    req.session = { idHash: row.id_hash, state: row.state, csrfToken: row.csrf_token, userId: row.user_id,
+      pendingTotpEnc: row.pending_totp_enc };
     res.locals.csrfToken = row.csrf_token;
     return next();
   };
@@ -63,7 +67,8 @@ export function sessionMiddleware({ db, config }) {
 
 // Supprime l'éventuelle session courante et en crée une nouvelle (nouvel identifiant, nouveau jeton CSRF).
 export function startSession(req, res, { userId = null, state }) {
-  const { db } = req.app.locals;
+  const { db, config } = req.app.locals;
+  const spec = cookieSpec(config);
   if (req.session) db.prepare('DELETE FROM sessions WHERE id_hash = ?').run(req.session.idHash);
   const token = randomBytes(32).toString('base64url');
   const csrfToken = newCsrfToken();
@@ -71,19 +76,26 @@ export function startSession(req, res, { userId = null, state }) {
   const idHash = sha256(token);
   db.prepare('INSERT INTO sessions (id_hash, user_id, state, csrf_token, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?)')
     .run(idHash, userId, state, csrfToken, now, now);
-  res.cookie(req.cookieSpec.name, token, req.cookieSpec.options);
+  res.cookie(spec.name, token, spec.options);
   req.session = { idHash, state, csrfToken, userId };
   res.locals.csrfToken = csrfToken;
 }
 
 export function destroySession(req, res) {
-  const { db } = req.app.locals;
+  const { db, config } = req.app.locals;
+  const spec = cookieSpec(config);
   if (req.session) db.prepare('DELETE FROM sessions WHERE id_hash = ?').run(req.session.idHash);
-  res.clearCookie(req.cookieSpec.name, req.cookieSpec.options);
+  res.clearCookie(spec.name, spec.options);
   req.session = undefined;
   req.user = undefined;
   res.locals.user = undefined;
   res.locals.csrfToken = undefined;
+}
+
+// Secret TOTP en attente de confirmation (déjà chiffré) ; null pour l'effacer.
+export function setPendingTotp(req, encrypted) {
+  req.app.locals.db.prepare('UPDATE sessions SET pending_totp_enc = ? WHERE id_hash = ?').run(encrypted, req.session.idHash);
+  req.session.pendingTotpEnc = encrypted;
 }
 
 export function destroyUserSessions(db, userId, { exceptIdHash = '' } = {}) {
@@ -93,6 +105,6 @@ export function destroyUserSessions(db, userId, { exceptIdHash = '' } = {}) {
 export function purgeExpiredSessions(db) {
   const now = Date.now();
   db.prepare(`DELETE FROM sessions WHERE
-    (state = 'authenticated' AND (last_seen_at < ? OR created_at < ?)) OR (state != 'authenticated' AND created_at < ?)`)
-    .run(now - IDLE_TTL_MS, now - ABSOLUTE_TTL_MS, now - ANON_TTL_MS);
+    (state = 'authenticated' AND (last_seen_at < ? OR created_at < ?)) OR (state = 'anon' AND created_at < ?) OR (state = 'pending_2fa' AND created_at < ?)`)
+    .run(now - IDLE_TTL_MS, now - ABSOLUTE_TTL_MS, now - ANON_TTL_MS, now - PENDING_2FA_TTL_MS);
 }
