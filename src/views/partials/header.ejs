@@ -9,6 +9,10 @@
       <a href="/">Accueil</a>
       <% if (locals.user) { %>
         <a href="/agent">Espace agent</a>
+        <form class="inline-form" method="post" action="/deconnexion">
+          <input type="hidden" name="_csrf" value="<%= locals.csrfToken %>">
+          <button type="submit" class="link-button">Déconnexion</button>
+        </form>
       <% } else { %>
         <a href="/connexion">Connexion</a>
       <% } %>

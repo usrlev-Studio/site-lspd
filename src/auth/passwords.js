@@ -22,6 +22,7 @@ export async function hashPassword(plain) {
 
 // Calculé dès le chargement : le premier email inconnu coûte autant qu'une vraie vérification.
 const dummyHash = hashPassword('mot-de-passe-factice-lspd');
+dummyHash.catch(() => {}); // évite un unhandledRejection au démarrage ; verifyDummy relève l'erreur
 
 export async function verifyPassword(hash, plain) {
   if (!isUsable(plain)) return false;

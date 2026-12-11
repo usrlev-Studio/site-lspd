@@ -48,3 +48,16 @@ main.container { flex: 1; padding-top: 2rem; padding-bottom: 2rem; }
 .error-code { color: var(--danger); letter-spacing: 0.15em; margin: 0; }
 
 .site-footer { border-top: 1px solid var(--border); padding: 1rem 0; color: var(--muted); font-size: 0.8rem; font-family: var(--mono); }
+
+.form-card { max-width: 420px; margin: 2rem auto; }
+.form-card label { display: block; margin-top: 1rem; font-family: var(--mono); font-size: 0.8rem; color: var(--muted); }
+.form-card input { width: 100%; margin-top: 0.3rem; padding: 0.55rem 0.7rem; background: var(--bg); color: var(--text);
+  border: 1px solid var(--border); border-radius: 4px; font: inherit; }
+.form-card input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.form-error { color: var(--danger); margin: 0.75rem 0 0; }
+.button { margin-top: 1.25rem; padding: 0.55rem 1.1rem; background: var(--accent); color: #fff; border: 0; border-radius: 4px;
+  font: inherit; font-weight: 600; cursor: pointer; }
+.button:hover { filter: brightness(1.1); }
+.inline-form { display: inline; margin: 0; }
+.link-button { background: none; border: 0; padding: 0; font: inherit; color: var(--text); cursor: pointer; }
+.link-button:hover { color: var(--accent); }

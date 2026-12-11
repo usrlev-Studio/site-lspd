@@ -2,6 +2,11 @@ import express from 'express';
 import helmet from 'helmet';
 import { fileURLToPath } from 'node:url';
 import { pageRenderer } from './render.js';
+import { sessionMiddleware } from './auth/sessions.js';
+import { csrfProtection } from './auth/csrf.js';
+import { createLimiter } from './auth/rateLimit.js';
+import { authRoutes } from './auth/routes.js';
+import { agentRoutes } from './routes/agent.js';
 
 const CSP = {
   'default-src': ["'self'"],
@@ -32,7 +37,12 @@ export function createApp({ db, config, routes }) {
   app.use(express.urlencoded({ extended: false, limit: '200kb' }));
   app.use(express.static(fileURLToPath(new URL('../public', import.meta.url))));
 
+  app.use(sessionMiddleware({ db, config }));
+  app.use(csrfProtection);
+
   app.get('/', (req, res) => res.page('public/home', { title: 'Accueil' }));
+  app.use(authRoutes({ loginLimiter: createLimiter({ limit: 10 }), pageLimiter: createLimiter({ limit: 60 }) }));
+  app.use(agentRoutes());
   routes?.(app);
 
   app.use((req, res) => res.page('errors/404', { title: 'Page introuvable' }, 404));
