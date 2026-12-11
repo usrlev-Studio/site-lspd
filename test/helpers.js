@@ -10,12 +10,13 @@ import { hashPassword } from '../src/auth/passwords.js';
 import { createUser } from '../src/models/users.js';
 import { findRankByName } from '../src/models/ranks.js';
 
-export function makeApp({ routes } = {}) {
+export function makeApp({ routes, env = {} } = {}) {
   const config = loadConfig({
     NODE_ENV: 'test',
     DB_FILE: ':memory:',
     UPLOADS_DIR: mkdtempSync(join(tmpdir(), 'lspd-uploads-')),
     COOKIE_SECURE: 'false',
+    ...env,
     TOTP_ENC_KEY: randomBytes(32).toString('hex'),
   });
   const db = openDb(config.dbFile);

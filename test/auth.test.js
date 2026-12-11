@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import { makeApp, createTestUser, loginAs, csrfFrom } from './helpers.js';
-import { registerFailure, registerSuccess, isLocked } from '../src/auth/lockout.js';
+import { reserveAttempt, confirmSuccess } from '../src/auth/lockout.js';
 import { findUserById } from '../src/models/users.js';
 
 const MSG = 'Identifiants invalides.';
@@ -28,13 +28,25 @@ test('connexion valide : cookie HttpOnly SameSite=Lax et redirection /agent', as
   assert.doesNotMatch(c, /Domain|Secure/);
 });
 
-test('cookie __Host- et Secure quand COOKIE_SECURE=true', async () => {
-  const { app, config } = makeApp();
-  config.cookieSecure = true;
-  const res = await request(app).get('/connexion');
-  const c = res.headers['set-cookie'][0];
-  assert.match(c, /^__Host-lspd_sid=/);
-  assert.match(c, /Secure/);
+test('COOKIE_SECURE=true : cookie __Host- Secure, aller-retour authentifié', async () => {
+  const { app, db } = makeApp({ env: { COOKIE_SECURE: 'true' } });
+  const u = await createTestUser(db);
+  const page = await request(app).get('/connexion');
+  const c1 = page.headers['set-cookie'][0];
+  assert.match(c1, /^__Host-lspd_sid=/);
+  assert.match(c1, /Secure/);
+  assert.doesNotMatch(c1, /Domain/);
+  const res = await request(app).post('/connexion').set('Cookie', c1.split(';')[0]).type('form')
+    .send({ _csrf: csrfFrom(page), email: u.email, password: u.password });
+  assert.equal(res.status, 302);
+  const c2 = res.headers['set-cookie'][0];
+  assert.match(c2, /^__Host-lspd_sid=/);
+  assert.match(c2, /Secure/);
+  const home = await request(app).get('/agent').set('Cookie', c2.split(';')[0]);
+  assert.equal(home.status, 200);
+  const out = await request(app).post('/deconnexion').set('Cookie', c2.split(';')[0]).type('form')
+    .send({ _csrf: csrfFrom(home) });
+  assert.match(out.headers['set-cookie'][0], /^__Host-lspd_sid=;/);
 });
 
 test('la session en base ne contient que le hash SHA-256 du jeton', async () => {
@@ -124,24 +136,25 @@ test('POST avec Origin étranger : 403 ; Origin identique accepté', async () =>
 });
 
 test('deux onglets : le même jeton CSRF reste valide pour deux POST successifs', async () => {
-  const { app, db } = makeApp();
-  const u = await createTestUser(db);
-  const agent = await loginAs(app, u);
-  const page = await agent.get('/agent');
-  const token = csrfFrom(page);
-  assert.ok(token);
-  // le jeton de la session est stable entre les pages
-  assert.equal(csrfFrom(await agent.get('/agent')), token);
-  const first = await agent.post('/deconnexion').type('form').send({ _csrf: 'faux' });
-  assert.equal(first.status, 403);
-  const second = await agent.post('/deconnexion').type('form').send({ _csrf: token });
-  assert.equal(second.status, 302);
+  const { app } = makeApp();
+  const agent = request.agent(app);
+  const token = csrfFrom(await agent.get('/connexion'));
+  assert.equal(csrfFrom(await agent.get('/connexion')), token);
+  for (let i = 0; i < 2; i++) {
+    const res = await agent.post('/connexion').type('form').send({ _csrf: token, email: 'x@lspd.test', password: 'faux' });
+    assert.equal(res.status, 401);
+  }
+  const { app: app2, db } = makeApp();
+  const agent2 = await loginAs(app2, await createTestUser(db));
+  const t2 = csrfFrom(await agent2.get('/agent'));
+  assert.equal(csrfFrom(await agent2.get('/agent')), t2);
+  assert.equal((await agent2.post('/deconnexion').type('form').send({ _csrf: t2 })).status, 302);
 });
 
 test('5 échecs : compte bloqué même avec le bon mot de passe ; débloqué après expiration', async () => {
   const { app, db } = makeApp();
   const u = await createTestUser(db);
-  for (let i = 0; i < 5; i++) registerFailure(db, findUserById(db, u.id));
+  for (let i = 0; i < 5; i++) reserveAttempt(db, findUserById(db, u.id));
   const locked = await tryLogin(app, u.email, u.password);
   assert.equal(locked.status, 401);
   assert.match(locked.text, new RegExp(MSG));
@@ -154,21 +167,40 @@ test('5 échecs : compte bloqué même avec le bon mot de passe ; débloqué apr
 test('lockout : doublement du blocage, plafond 1 h, remise à zéro', async () => {
   const { db } = makeApp();
   const u = await createTestUser(db);
-  const lockMs = () => { const r = findUserById(db, u.id); return r.locked_until - Date.now(); };
-  for (let i = 0; i < 4; i++) registerFailure(db, findUserById(db, u.id));
-  assert.equal(findUserById(db, u.id).locked_until, null);
-  registerFailure(db, findUserById(db, u.id));
+  const row = () => findUserById(db, u.id);
+  const expire = () => db.prepare('UPDATE users SET locked_until = 1 WHERE id = ?').run(u.id);
+  const lockMs = () => row().locked_until - Date.now();
+  for (let i = 0; i < 4; i++) reserveAttempt(db, row());
+  assert.equal(row().locked_until, null);
+  assert.equal(reserveAttempt(db, row()), 5);
   assert.ok(Math.abs(lockMs() - 60_000) < 2000);
-  registerFailure(db, findUserById(db, u.id));
+  assert.equal(reserveAttempt(db, row()), null);
+  expire();
+  reserveAttempt(db, row());
   assert.ok(Math.abs(lockMs() - 120_000) < 2000);
-  for (let i = 0; i < 30; i++) registerFailure(db, findUserById(db, u.id));
+  for (let i = 0; i < 30; i++) { expire(); reserveAttempt(db, row()); }
   assert.ok(Math.abs(lockMs() - 3_600_000) < 2000);
-  assert.equal(isLocked(findUserById(db, u.id), Date.now()), true);
-  registerSuccess(db, findUserById(db, u.id));
-  const r = findUserById(db, u.id);
-  assert.equal(r.failed_logins, 0);
-  assert.equal(r.locked_until, null);
-  assert.equal(isLocked(r, Date.now()), false);
+  expire();
+  const n = reserveAttempt(db, row());
+  assert.equal(confirmSuccess(db, row(), n - 1), false);
+  assert.equal(confirmSuccess(db, row(), n), true);
+  assert.equal(row().failed_logins, 0);
+  assert.equal(row().locked_until, null);
+});
+
+test('requêtes parallèles : le verrou tient, le bon mot de passe est refusé', async () => {
+  const { app, db } = makeApp();
+  const u = await createTestUser(db);
+  const agent = request.agent(app);
+  const token = csrfFrom(await agent.get('/connexion'));
+  const send = (password) => request(app).post('/connexion').set('Cookie', agent.jar.getCookies({ path: '/', domain: '127.0.0.1', script: false, secure: false }).toValueString())
+    .type('form').send({ _csrf: token, email: u.email, password });
+  const res = await Promise.all([...Array(8).fill('mauvais'), u.password].map(send));
+  assert.ok(res.every((r) => r.status === 401), res.map((r) => r.status).join());
+  const row = findUserById(db, u.id);
+  assert.ok(row.failed_logins >= 5);
+  assert.ok(row.locked_until > Date.now());
+  assert.equal((await send(u.password)).status, 401);
 });
 
 test('11e tentative depuis la même IP en 15 min : 429', async () => {

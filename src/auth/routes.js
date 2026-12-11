@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { verifyPassword, verifyDummy } from './passwords.js';
-import { isLocked, registerFailure, registerSuccess } from './lockout.js';
+import { reserveAttempt, confirmSuccess } from './lockout.js';
 import { startSession, destroySession } from './sessions.js';
 import { findUserByEmail, loadSessionUser } from '../models/users.js';
 import { hasPermission } from '../authz/permissions.js';
@@ -14,23 +14,19 @@ const isValidInput = (email, password) => typeof email === 'string' && email.len
   && typeof password === 'string' && password.length > 0 && password.length <= MAX_PASSWORD;
 
 // Renvoie l'utilisateur si les identifiants sont corrects ; tous les échecs coûtent une vérification Argon2.
-async function checkCredentials(db, email, password) {
+async function checkCredentials(db, email, password, ip) {
   if (!isValidInput(email, password)) {
     await verifyDummy('');
     return null;
   }
   const user = findUserByEmail(db, email);
-  if (!user) {
+  const reserved = user?.active ? reserveAttempt(db, user) : null;
+  if (reserved === null) {
     await verifyDummy(password);
     return null;
   }
-  if (!user.active || isLocked(user, Date.now())) {
-    await verifyDummy(password);
-    return null;
-  }
-  if (await verifyPassword(user.password_hash, password)) return user;
-  registerFailure(db, user);
-  logAudit(db, { actorId: user.id, action: 'auth.login_failed' });
+  if (await verifyPassword(user.password_hash, password) && confirmSuccess(db, user, reserved)) return user;
+  logAudit(db, { actorId: user.id, action: 'auth.login_failed', ip });
   return null;
 }
 
@@ -47,12 +43,11 @@ export function authRoutes({ loginLimiter, pageLimiter }) {
     try {
       const { db } = req.app.locals;
       const email = req.body?.email;
-      const user = await checkCredentials(db, email, req.body?.password);
+      const user = await checkCredentials(db, email, req.body?.password, req.ip);
       if (!user) {
         return res.page('auth/login', { title: 'Connexion', error: GENERIC_ERROR,
           email: typeof email === 'string' ? email.slice(0, MAX_EMAIL) : '' }, 401);
       }
-      registerSuccess(db, user);
       const sessionUser = loadSessionUser(db, user.id);
       const needs2fa = sessionUser.totp_enabled || hasPermission(sessionUser, 'admin.access');
       startSession(req, res, { userId: user.id, state: needs2fa ? 'pending_2fa' : 'authenticated' });

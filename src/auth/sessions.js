@@ -2,15 +2,15 @@ import { createHash, randomBytes } from 'node:crypto';
 import { loadSessionUser } from '../models/users.js';
 import { newCsrfToken } from './csrf.js';
 
-export const ANON_TTL_MS = 3_600_000;
-export const IDLE_TTL_MS = 2 * 3_600_000;
-export const ABSOLUTE_TTL_MS = 12 * 3_600_000;
+const ANON_TTL_MS = 3_600_000;
+const IDLE_TTL_MS = 2 * 3_600_000;
+const ABSOLUTE_TTL_MS = 12 * 3_600_000;
 const TOUCH_INTERVAL_MS = 60_000;
 const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
 
 const sha256 = (s) => createHash('sha256').update(s).digest('hex');
-export const cookieName = (config) => (config.cookieSecure ? '__Host-lspd_sid' : 'lspd_sid');
-const cookieOptions = (config) => ({ httpOnly: true, sameSite: 'lax', secure: config.cookieSecure, path: '/' });
+const cookieSpec = (config) => ({ name: config.cookieSecure ? '__Host-lspd_sid' : 'lspd_sid',
+  options: { httpOnly: true, sameSite: 'lax', secure: config.cookieSecure, path: '/' } });
 
 function readToken(req, name) {
   for (const part of (req.headers.cookie ?? '').split(';')) {
@@ -28,15 +28,16 @@ const isExpired = (row, now) => (row.state === 'authenticated'
   : now - row.created_at > ANON_TTL_MS);
 
 export function sessionMiddleware({ db, config }) {
-  const name = cookieName(config);
+  const spec = cookieSpec(config);
   const find = db.prepare('SELECT * FROM sessions WHERE id_hash = ?');
   const remove = db.prepare('DELETE FROM sessions WHERE id_hash = ?');
   const touch = db.prepare('UPDATE sessions SET last_seen_at = ? WHERE id_hash = ?');
 
   return (req, res, next) => {
+    req.cookieSpec = spec;
     res.locals.user = undefined;
     res.locals.csrfToken = undefined;
-    const token = readToken(req, name);
+    const token = readToken(req, spec.name);
     const row = token && find.get(sha256(token));
     if (!row) return next();
     const now = Date.now();
@@ -62,7 +63,7 @@ export function sessionMiddleware({ db, config }) {
 
 // Supprime l'éventuelle session courante et en crée une nouvelle (nouvel identifiant, nouveau jeton CSRF).
 export function startSession(req, res, { userId = null, state }) {
-  const { db, config } = req.app.locals;
+  const { db } = req.app.locals;
   if (req.session) db.prepare('DELETE FROM sessions WHERE id_hash = ?').run(req.session.idHash);
   const token = randomBytes(32).toString('base64url');
   const csrfToken = newCsrfToken();
@@ -70,15 +71,15 @@ export function startSession(req, res, { userId = null, state }) {
   const idHash = sha256(token);
   db.prepare('INSERT INTO sessions (id_hash, user_id, state, csrf_token, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?)')
     .run(idHash, userId, state, csrfToken, now, now);
-  res.cookie(cookieName(config), token, cookieOptions(config));
+  res.cookie(req.cookieSpec.name, token, req.cookieSpec.options);
   req.session = { idHash, state, csrfToken, userId };
   res.locals.csrfToken = csrfToken;
 }
 
 export function destroySession(req, res) {
-  const { db, config } = req.app.locals;
+  const { db } = req.app.locals;
   if (req.session) db.prepare('DELETE FROM sessions WHERE id_hash = ?').run(req.session.idHash);
-  res.clearCookie(cookieName(config), cookieOptions(config));
+  res.clearCookie(req.cookieSpec.name, req.cookieSpec.options);
   req.session = undefined;
   req.user = undefined;
   res.locals.user = undefined;
