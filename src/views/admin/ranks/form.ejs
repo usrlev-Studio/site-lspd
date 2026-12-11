@@ -1,0 +1,25 @@
+<section class="card form-card wide">
+  <h1><%= target ? 'Modifier le grade' : 'Nouveau grade' %></h1>
+  <form method="post" action="<%= action %>">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <label for="name">Nom (40 caractères maximum)</label>
+    <input id="name" name="name" type="text" maxlength="40" required value="<%= values.name %>">
+    <% if (errors.name) { %><p class="form-error" role="alert"><%= errors.name %></p><% } %>
+
+    <% if (!target) { %>
+      <label for="position">Position (1 à <%= maxPosition %> ; les grades à cette position et au-dessus montent d'un cran)</label>
+      <input id="position" name="position" type="number" min="1" max="<%= maxPosition %>" step="1" required value="<%= values.position %>">
+      <% if (errors.position) { %><p class="form-error" role="alert"><%= errors.position %></p><% } %>
+    <% } %>
+
+    <label>Permissions</label>
+    <% grantable.forEach((p) => { %>
+      <label class="check"><input type="checkbox" name="permissions" value="<%= p %>"<%= values.permissions.includes(p) ? ' checked' : '' %>> <span class="mono"><%= p %></span></label>
+    <% }) %>
+    <% if (readOnly.length) { %><p class="muted">Permissions que vous ne détenez pas (conservées) : <span class="mono"><%= readOnly.join(', ') %></span></p><% } %>
+    <% if (errors.permissions) { %><p class="form-error" role="alert"><%= errors.permissions %></p><% } %>
+
+    <button type="submit" class="button">Enregistrer</button>
+    <a href="/admin/grades">Annuler</a>
+  </form>
+</section>
