@@ -3,11 +3,6 @@ export function logAudit(db, { actorId, action, target = null, details = null, i
     .run(actorId, action, target, details, ip, Date.now());
 }
 
-export function listAudit(db, { limit, offset }) {
-  return db.prepare(`SELECT a.*, u.email AS actor_email FROM audit_log a LEFT JOIN users u ON u.id = a.actor_id
-    ORDER BY a.id DESC LIMIT ? OFFSET ?`).all(limit, offset);
-}
-
 const PER_PAGE = 50;
 
 // `founder.create` (création du Founder par script) n'est listé que pour le Founder lui-même.

@@ -33,7 +33,8 @@ export function createApp({ db, config, routes }) {
   app.locals.db = db;
   app.locals.config = config;
   app.locals.renderMarkdown = renderMarkdown;
-  app.locals.formatDate = (ms) => new Date(ms).toLocaleDateString('fr-FR');
+  app.locals.formatDate = (ms) => new Date(ms).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' });
+  app.locals.formatDateTime = (ms) => new Date(ms).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' });
   app.set('trust proxy', config.trustProxy);
   app.disable('x-powered-by');
   app.set('view engine', 'ejs');

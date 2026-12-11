@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { openDb } from '../src/db/index.js';
 import { createUser, findUserByEmail, findUserById, loadSessionUser, updateUser, listUsers, listActiveUsersByRank } from '../src/models/users.js';
 import { listRanks, findRank, findRankByName } from '../src/models/ranks.js';
-import { logAudit, listAudit } from '../src/models/audit.js';
+import { auditPage, logAudit } from '../src/models/audit.js';
 
 const mk = (db, n, extra = {}) => createUser(db, { email: `u${n}@lspd.gov`, first_name: 'A', last_name: `N${n}`,
   badge: `B${n}`, rank_id: findRankByName(db, 'Officer I').id, password_hash: 'h', ...extra });
@@ -51,8 +51,8 @@ test('audit', () => {
   const db = openDb(':memory:');
   logAudit(db, { actorId: null, action: 'a1' });
   logAudit(db, { actorId: null, action: 'a2', target: 't', details: 'd', ip: '1.2.3.4' });
-  const l = listAudit(db, { limit: 1, offset: 0 });
-  assert.equal(l.length, 1);
-  assert.equal(l[0].action, 'a2');
-  assert.equal(listAudit(db, { limit: 10, offset: 1 })[0].action, 'a1');
+  const page = auditPage(db, '1', { includeFounderCreate: false });
+  assert.deepEqual(page.items.map((e) => e.action), ['a2', 'a1']);
+  assert.equal(page.items[0].target, 't');
+  assert.equal(page.items[0].ip, '1.2.3.4');
 });

@@ -7,7 +7,7 @@
     <tbody>
       <% pager.items.forEach((e) => { %>
       <tr class="audit-row">
-        <td class="mono"><%= new Date(e.created_at).toLocaleString('fr-FR') %></td>
+        <td class="mono"><%= formatDateTime(e.created_at) %></td>
         <td><%= e.actor_first_name ? `${e.actor_first_name} ${e.actor_last_name}` : '—' %></td>
         <td><%= actionLabel(e.action) %></td>
         <td class="mono"><%= e.target || '—' %></td>

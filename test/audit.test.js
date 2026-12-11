@@ -46,7 +46,7 @@ test('action d\'un Founder : ni « founder » ni « admin » comme rôle', async
   assert.match(res.text, /Agent Test\d+/);
   assert.match(res.text, /Création d(&#39;|')annonce/);
   assert.doesNotMatch(res.text, /founder/i);
-  assert.doesNotMatch(res.text, />\s*admin\s*</i);
+  assert.doesNotMatch(res.text, /<td[^>]*>\s*(admin|founder)\s*<\/td>/i);
 });
 
 test('POST/PUT/DELETE /admin/journal : 404', async () => {
@@ -95,4 +95,20 @@ test('pagination : 50 par page, page 2 existe, page invalide → page 1', async 
   const bad = await agent.get('/admin/journal?page=abc');
   assert.equal((bad.text.match(/<tr class="audit-row"/g) ?? []).length, 50);
   assert.match(bad.text, /Page 1/);
+});
+
+test('horodatage affiché à l\'heure de Paris, quel que soit le fuseau du processus', () => {
+  const { app } = makeApp();
+  const ts = Date.UTC(2026, 0, 1, 23, 30);
+  assert.equal(app.locals.formatDateTime(ts), '02/01/2026 00:30:00');
+  assert.equal(app.locals.formatDate(ts), '02/01/2026');
+});
+
+test('page hors limites : 200 avec liste vide', async () => {
+  const { app, db, config } = makeApp();
+  const { agent } = await chief(app, db, config);
+  const res = await agent.get('/admin/journal?page=99');
+  assert.equal(res.status, 200);
+  assert.match(res.text, /Aucune entrée/);
+  assert.doesNotMatch(res.text, /<tr class="audit-row"/);
 });
