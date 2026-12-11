@@ -1,0 +1,7 @@
+<% if (pager.hasPrev || pager.hasNext) { %>
+<nav class="pager mono" aria-label="Pagination">
+  <% if (pager.hasPrev) { %><a href="<%= basePath %>?page=<%= pager.page - 1 %>">« Précédent</a><% } %>
+  <span class="muted">Page <%= pager.page %></span>
+  <% if (pager.hasNext) { %><a href="<%= basePath %>?page=<%= pager.page + 1 %>">Suivant »</a><% } %>
+</nav>
+<% } %>

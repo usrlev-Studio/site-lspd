@@ -9,6 +9,7 @@
       <a href="/">Accueil</a>
       <% if (locals.user) { %>
         <a href="/agent">Espace agent</a>
+        <% if (can("admin.access")) { %><a href="/admin">Administration</a><% } %>
         <a href="/compte">Mon compte</a>
         <form class="inline-form" method="post" action="/deconnexion">
           <input type="hidden" name="_csrf" value="<%= locals.csrfToken %>">

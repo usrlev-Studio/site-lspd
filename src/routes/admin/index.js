@@ -1,0 +1,12 @@
+import { Router } from 'express';
+import { requirePermission } from '../../authz/middleware.js';
+import { announcementRoutes } from './announcements.js';
+
+// Les tâches suivantes branchent ici leurs routeurs ; chacun garde ses propres gardes de permission.
+export function adminRoutes() {
+  const router = Router();
+  router.use('/admin', requirePermission('admin.access'));
+  router.get('/admin', (req, res) => res.page('admin/dashboard', { title: 'Administration' }));
+  router.use('/admin', announcementRoutes());
+  return router;
+}

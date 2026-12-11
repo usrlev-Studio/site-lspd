@@ -11,6 +11,9 @@ import { authRoutes } from './auth/routes.js';
 import { agentRoutes } from './routes/agent.js';
 import { accountRoutes } from './routes/account.js';
 import { mediaRoutes } from './routes/media.js';
+import { publicRoutes } from './routes/public.js';
+import { adminRoutes } from './routes/admin/index.js';
+import { renderMarkdown } from './content/markdown.js';
 import { multipartImage } from './content/images.js';
 
 const CSP = {
@@ -29,6 +32,8 @@ export function createApp({ db, config, routes }) {
   const app = express();
   app.locals.db = db;
   app.locals.config = config;
+  app.locals.renderMarkdown = renderMarkdown;
+  app.locals.formatDate = (ms) => new Date(ms).toLocaleDateString('fr-FR');
   app.set('trust proxy', config.trustProxy);
   app.disable('x-powered-by');
   app.set('view engine', 'ejs');
@@ -48,12 +53,13 @@ export function createApp({ db, config, routes }) {
   app.use(csrfProtection);
   app.use(enforceAccountGates);
 
-  app.get('/', (req, res) => res.page('public/home', { title: 'Accueil' }));
   app.use(authRoutes({ loginLimiter: createLimiter({ limit: 10 }), twoFactorLimiter: createLimiter({ limit: 10 }),
     pageLimiter: createLimiter({ limit: 60 }) }));
+  app.use(publicRoutes());
   app.use(agentRoutes());
   app.use(accountRoutes());
   app.use(mediaRoutes());
+  app.use(adminRoutes());
   routes?.(app);
 
   app.use((req, res) => res.page('errors/404', { title: 'Page introuvable' }, 404));
@@ -65,7 +71,7 @@ export function createApp({ db, config, routes }) {
       return res.page('errors/413', { title: 'Contenu trop volumineux' }, 413);
     }
     if (err instanceof multer.MulterError) {
-      return err.code === 'LIMIT_FILE_SIZE'
+      return ['LIMIT_FILE_SIZE', 'LIMIT_FIELD_VALUE'].includes(err.code)
         ? res.page('errors/413', { title: 'Contenu trop volumineux' }, 413)
         : res.page('errors/400', { title: 'Requête invalide' }, 400);
     }

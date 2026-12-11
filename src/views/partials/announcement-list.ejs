@@ -1,0 +1,7 @@
+<% if (!pager.items.length) { %>
+  <div class="card empty">Aucune annonce pour le moment.</div>
+<% } %>
+<% pager.items.forEach((announcement) => { %>
+  <%- include('announcement', { announcement }) %>
+<% }) %>
+<%- include('pager') %>

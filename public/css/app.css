@@ -71,3 +71,39 @@ main.container { flex: 1; padding-top: 2rem; padding-bottom: 2rem; }
 .detail-list dt { color: var(--muted); font-size: 0.8rem; }
 .detail-list dd { margin: 0; }
 .card + .card { margin-top: 1rem; }
+
+.badge { display: inline-block; padding: 0.05rem 0.5rem; border: 1px solid var(--border); border-radius: 3px;
+  font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; }
+.badge-annonce { color: var(--accent); border-color: var(--accent); }
+.badge-info { color: var(--ok); border-color: var(--ok); }
+.badge-actu { color: #d29922; border-color: #d29922; }
+.badge-interne { color: var(--danger); border-color: var(--danger); }
+.badge-public { color: var(--muted); }
+.announcement { margin-top: 1rem; }
+.announcement-head { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; font-size: 0.85rem; }
+.announcement-title { margin: 0.4rem 0 0.2rem; font-size: 1.3rem; }
+.announcement-title a { color: #f0f6fc; }
+.announcement-author { margin: 0 0 0.75rem; font-size: 0.85rem; }
+.announcement-image { display: block; max-width: 100%; max-height: 360px; margin: 0.75rem 0; border-radius: 4px; }
+.markdown { overflow-wrap: anywhere; }
+.markdown img { max-width: 100%; }
+.markdown pre { overflow-x: auto; padding: 0.75rem; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; }
+.pager { display: flex; gap: 1rem; justify-content: center; margin-top: 1.5rem; }
+.admin-nav { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1rem; }
+.admin-link { display: flex; flex-direction: column; gap: 0.3rem; color: var(--text); }
+.admin-link:hover { border-color: var(--accent); text-decoration: none; }
+.admin-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.announcement-row { display: flex; justify-content: space-between; gap: 1rem; align-items: center; margin-top: 1rem; }
+.announcement-row .announcement-title { font-size: 1.1rem; }
+.row-actions { display: flex; gap: 1rem; align-items: center; white-space: nowrap; }
+.danger { color: var(--danger); }
+.danger:hover { color: var(--danger); text-decoration: underline; }
+.form-card.wide { max-width: 760px; }
+.form-card select, .form-card textarea { width: 100%; margin-top: 0.3rem; padding: 0.55rem 0.7rem; background: var(--bg);
+  color: var(--text); border: 1px solid var(--border); border-radius: 4px; font: inherit; }
+.form-card textarea { font-family: var(--mono); resize: vertical; }
+.form-card select:focus-visible, .form-card textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.form-card .check { display: flex; align-items: center; gap: 0.5rem; }
+.form-card .check input { width: auto; margin: 0; }
+.button-secondary { background: var(--border); margin-left: 0.5rem; margin-right: 0.75rem; }
+.preview { margin-top: 1.25rem; }

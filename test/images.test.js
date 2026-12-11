@@ -102,13 +102,13 @@ test('multipart anonyme : jamais parsé, 403 même avec un gros fichier', async 
   assert.equal(res.status, 403);
 });
 
-test('multipart : trop de champs ou champ trop gros -> 400', async () => {
+test('multipart : trop de champs -> 400, champ > 200 Ko -> 413', async () => {
   const { agent, token } = await loggedIn(uploadRoutes);
   let req = agent.post('/test-upload').field('_csrf', token);
   for (let i = 0; i < 60; i += 1) req = req.field(`f${i}`, 'x');
   assert.equal((await req).status, 400);
   const fat = await agent.post('/test-upload').field('_csrf', token).field('gros', 'x'.repeat(201 * 1024));
-  assert.equal(fat.status, 400);
+  assert.equal(fat.status, 413);
 });
 
 test('multipart malformé (sans boundary, tronqué) -> 400', async () => {
