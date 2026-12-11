@@ -6,8 +6,20 @@ import sharp from 'sharp';
 
 export const imageUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 2 * 1024 * 1024, files: 1 },
+  limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 50, fieldSize: 200 * 1024, parts: 51, fieldNameSize: 100 },
 });
+
+const parseSingle = imageUpload.single('image');
+
+// Multipart global, réservé aux sessions authentifiées (un anonyme n'est jamais bufferisé : le CSRF le refusera).
+// Toute erreur de format multipart (hors MulterError) devient un 400 exposé, sans trace.
+export function multipartImage(req, res, next) {
+  if (!req.user) return next();
+  return parseSingle(req, res, (err) => {
+    if (!err || err instanceof multer.MulterError) return next(err);
+    return next(Object.assign(new Error('Requête multipart invalide'), { status: 400, expose: true }));
+  });
+}
 
 const FORMATS = new Set(['jpeg', 'png', 'webp']);
 

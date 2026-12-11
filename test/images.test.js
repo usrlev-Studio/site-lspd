@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import request from 'supertest';
 import { makeApp, createTestUser, loginAs, csrfFrom } from './helpers.js';
-import { imageUpload, processImage } from '../src/content/images.js';
+import { processImage } from '../src/content/images.js';
 import { createUpload, findUpload, setUploadVisibility, deleteUpload } from '../src/models/uploads.js';
 
 const png = () => sharp({ create: { width: 40, height: 30, channels: 3, background: '#335' } }).png().toBuffer();
@@ -74,15 +74,17 @@ const uploadRoutes = (app) => {
   app.post('/test-upload', (req, res) => res.json({ ok: true, hasFile: !!req.file, size: req.file?.size ?? 0 }));
 };
 
-test('multipart : CSRF vérifié sur le corps multipart ; >2 Mo -> 413', async () => {
-  const { app } = makeApp({ routes: uploadRoutes });
-  const agent = request.agent(app);
-  const token = csrfFrom(await agent.get('/connexion'));
+async function loggedIn(routes) {
+  const ctx = makeApp({ routes });
+  const agent = await loginAs(ctx.app, await createTestUser(ctx.db));
+  return { agent, token: csrfFrom(await agent.get('/compte')), ...ctx };
+}
+
+test('multipart : CSRF vérifié sur le corps ; >2 Mo -> 413 ; second champ fichier -> 400', async () => {
+  const { agent, token } = await loggedIn(uploadRoutes);
   const small = await png();
-  const bad = await agent.post('/test-upload').attach('image', small, 'a.png');
-  assert.equal(bad.status, 403);
-  const bad2 = await agent.post('/test-upload').field('_csrf', 'faux').attach('image', small, 'a.png');
-  assert.equal(bad2.status, 403);
+  assert.equal((await agent.post('/test-upload').attach('image', small, 'a.png')).status, 403);
+  assert.equal((await agent.post('/test-upload').field('_csrf', 'faux').attach('image', small, 'a.png')).status, 403);
   const ok = await agent.post('/test-upload').field('_csrf', token).attach('image', small, 'a.png');
   assert.equal(ok.status, 200);
   assert.equal(ok.body.hasFile, true);
@@ -92,7 +94,40 @@ test('multipart : CSRF vérifié sur le corps multipart ; >2 Mo -> 413', async (
   assert.equal(two.status, 400);
 });
 
-test('imageUpload exporté', () => assert.equal(typeof imageUpload.single, 'function'));
+test('multipart anonyme : jamais parsé, 403 même avec un gros fichier', async () => {
+  const { app } = makeApp({ routes: uploadRoutes });
+  const agent = request.agent(app);
+  const token = csrfFrom(await agent.get('/connexion'));
+  const res = await agent.post('/test-upload').field('_csrf', token).attach('image', Buffer.alloc(2 * 1024 * 1024 + 10), 'b.png');
+  assert.equal(res.status, 403);
+});
+
+test('multipart : trop de champs ou champ trop gros -> 400', async () => {
+  const { agent, token } = await loggedIn(uploadRoutes);
+  let req = agent.post('/test-upload').field('_csrf', token);
+  for (let i = 0; i < 60; i += 1) req = req.field(`f${i}`, 'x');
+  assert.equal((await req).status, 400);
+  const fat = await agent.post('/test-upload').field('_csrf', token).field('gros', 'x'.repeat(201 * 1024));
+  assert.equal(fat.status, 400);
+});
+
+test('multipart malformé (sans boundary, tronqué) -> 400', async () => {
+  const { agent } = await loggedIn(uploadRoutes);
+  const noBoundary = await agent.post('/test-upload').set('Content-Type', 'multipart/form-data').send('abc');
+  assert.equal(noBoundary.status, 400);
+  const truncated = await agent.post('/test-upload').set('Content-Type', 'multipart/form-data; boundary=xx')
+    .send('--xx\r\nContent-Disposition: form-data; name="a"\r\n\r\nabc');
+  assert.equal(truncated.status, 400);
+});
+
+test('EXIF retiré de la sortie', async () => {
+  const { config } = makeApp();
+  const withExif = await sharp({ create: { width: 20, height: 20, channels: 3, background: '#fff' } })
+    .jpeg().withExif({ IFD0: { Copyright: 'secret-gps' } }).toBuffer();
+  assert.ok((await sharp(withExif).metadata()).exif);
+  const { filename } = await processImage(withExif, { uploadsDir: config.uploadsDir });
+  assert.equal((await sharp(join(config.uploadsDir, filename)).metadata()).exif, undefined);
+});
 
 async function mediaSetup(visibility) {
   const ctx = makeApp();

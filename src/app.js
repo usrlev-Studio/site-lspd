@@ -11,7 +11,7 @@ import { authRoutes } from './auth/routes.js';
 import { agentRoutes } from './routes/agent.js';
 import { accountRoutes } from './routes/account.js';
 import { mediaRoutes } from './routes/media.js';
-import { imageUpload } from './content/images.js';
+import { multipartImage } from './content/images.js';
 
 const CSP = {
   'default-src': ["'self'"],
@@ -44,7 +44,7 @@ export function createApp({ db, config, routes }) {
 
   app.use(sessionMiddleware({ db, config }));
   app.use(exposePermissions);
-  app.use(imageUpload.single('image')); // multipart avant CSRF : le jeton est dans le corps
+  app.use(multipartImage); // multipart avant CSRF : le jeton est dans le corps
   app.use(csrfProtection);
   app.use(enforceAccountGates);
 

@@ -32,3 +32,13 @@ test('titres h1 non autorisés, h2 conservé ; tableaux autorisés', () => {
   assert.match(renderMarkdown('## Titre'), /<h2>Titre<\/h2>/);
   assert.match(renderMarkdown('|a|b|\n|-|-|\n|1|2|'), /<table>/);
 });
+
+test('vecteurs d obfuscation : aucun href dangereux', () => {
+  const vectors = ['[a](javascript&#58;alert(1))', '[a](&#x6A;avascript:alert(1))', '[a](JaVaScRiPt:alert(1))',
+    '<a href="java\tscript:alert(1)">a</a>', '[a](<javascript:alert(1)>)', '[a](//evil.com)', '[a](vbscript:x)',
+    '[a](data:text/html,x)', '<a href="//evil.com">a</a>'];
+  for (const v of vectors) {
+    const html = renderMarkdown(v);
+    assert.ok(!/href\s*=\s*"?\s*(?:\/\/|[a-z]*script|data)/i.test(html), `${v} -> ${html}`);
+  }
+});
