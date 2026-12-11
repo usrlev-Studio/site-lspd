@@ -3,6 +3,7 @@ import { requireAuth } from '../authz/middleware.js';
 import { hasPermission } from '../authz/permissions.js';
 import { hashPassword, verifyPassword, verifyDummy, validateNewPassword } from '../auth/passwords.js';
 import { reserveAttempt, confirmSuccess } from '../auth/lockout.js';
+import { setFlash } from '../auth/flash.js';
 import { destroyUserSessions, setPendingTotp } from '../auth/sessions.js';
 import { describeSecret, decryptSecret, encryptSecret, enableTotp, disableTotp, generateBackupCodes,
   generateTotpSetup } from '../auth/totp.js';
@@ -61,7 +62,8 @@ export function accountRoutes() {
       updateUser(db, user.id, { password_hash: await hashPassword(next1), must_change_password: 0 });
       destroyUserSessions(db, user.id, { exceptIdHash: req.session.idHash });
       logAudit(db, { actorId: user.id, action: 'account.password_changed', ip: req.ip });
-      return accountPage(req, res, { notice: 'Mot de passe modifié. Vos autres sessions ont été fermées.' });
+      setFlash(req, 'success', 'Mot de passe modifié. Vos autres sessions ont été fermées.');
+      return res.redirect('/compte');
     } catch (err) {
       return next(err);
     }
@@ -121,7 +123,8 @@ export function accountRoutes() {
       }
       disableTotp(db, req.user.id);
       logAudit(db, { actorId: req.user.id, action: 'account.2fa_disabled', ip: req.ip });
-      return accountPage(req, res, { notice: 'Double authentification désactivée.' });
+      setFlash(req, 'success', 'Double authentification désactivée.');
+      return res.redirect('/compte');
     } catch (err) {
       return next(err);
     }

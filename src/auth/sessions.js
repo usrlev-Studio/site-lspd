@@ -60,7 +60,7 @@ export function sessionMiddleware({ db, config }) {
       }
     }
     req.session = { idHash: row.id_hash, state: row.state, csrfToken: row.csrf_token, userId: row.user_id,
-      pendingTotpEnc: row.pending_totp_enc };
+      pendingTotpEnc: row.pending_totp_enc, flash: row.flash };
     res.locals.csrfToken = row.csrf_token;
     return next();
   };

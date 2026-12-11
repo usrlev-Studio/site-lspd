@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireAnyPermission, requirePermission } from '../../authz/middleware.js';
 import { authorityOf, canEditAnnouncement } from '../../authz/permissions.js';
 import { renderMarkdown } from '../../content/markdown.js';
+import { setFlash } from '../../auth/flash.js';
 import { logAudit } from '../../models/audit.js';
 import { announcementPage, createAnnouncement, deleteAnnouncement, findAnnouncement, findAnnouncementImage, updateAnnouncement }
   from '../../models/announcements.js';
@@ -96,6 +97,7 @@ export function announcementRoutes() {
         logAudit(db, { actorId: req.user.id, action: 'announcement.create', target: `announcement:${newId}`,
           details: data.title, ip: req.ip });
       })();
+      setFlash(req, 'success', 'Annonce publiée.');
       return res.redirect('/admin/annonces');
     } catch (err) {
       if (image.filename) await discardFile(config.uploadsDir, image.filename);
@@ -141,6 +143,7 @@ export function announcementRoutes() {
       throw err;
     }
     if (outcome.oldId) removeUploadQuietly(db, config.uploadsDir, outcome.oldId);
+    setFlash(req, 'success', 'Annonce modifiée.');
     return res.redirect('/admin/annonces');
   });
 
@@ -156,6 +159,7 @@ export function announcementRoutes() {
     })();
     if (!outcome) return res.page('errors/404', { title: 'Page introuvable' }, 404);
     if (outcome.image_upload_id) removeUploadQuietly(db, config.uploadsDir, outcome.image_upload_id);
+    setFlash(req, 'success', 'Annonce supprimée.');
     return res.redirect('/admin/annonces');
   });
 

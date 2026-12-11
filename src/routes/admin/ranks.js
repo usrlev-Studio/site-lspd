@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { requirePermission } from '../../authz/middleware.js';
+import { setFlash } from '../../auth/flash.js';
 import { authorityOf, canGrantPermissions, canManageRank, PERMISSIONS, permissionsOf } from '../../authz/permissions.js';
 import { logAudit } from '../../models/audit.js';
 import { createRank, deleteRank, findRank, listRanks, moveRank, neighborRank, rankNameTaken, updateRank } from '../../models/ranks.js';
@@ -84,6 +85,7 @@ export function rankRoutes() {
       return {};
     })();
     if (outcome.errors) return renderForm(req, res, { values, errors: outcome.errors, action }, 400);
+    setFlash(req, 'success', 'Grade créé.');
     return res.redirect('/admin/grades');
   });
 
@@ -122,6 +124,7 @@ export function rankRoutes() {
     })();
     if (outcome.status) return deny(res, outcome.status);
     if (outcome.errors) return renderForm(req, res, { values, errors: outcome.errors, target: req.rank, action }, 400);
+    setFlash(req, 'success', 'Grade modifié.');
     return res.redirect('/admin/grades');
   });
 
@@ -169,6 +172,7 @@ export function rankRoutes() {
     })();
     if (outcome.status) return deny(res, outcome.status);
     if (outcome.error) return refuse(outcome.error);
+    setFlash(req, 'success', 'Grade supprimé.');
     return res.redirect('/admin/grades');
   });
 

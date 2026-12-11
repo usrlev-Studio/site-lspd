@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { setFlash } from '../../auth/flash.js';
 import { destroyUserSessions } from '../../auth/sessions.js';
 import { disableTotp } from '../../auth/totp.js';
 import { generateTempPassword, hashPassword } from '../../auth/passwords.js';
@@ -200,6 +201,7 @@ export function userRoutes() {
       return renderForm(req, res, { values, errors: outcome.errors, target: current, action }, 400);
     }
     if (outcome.oldPhotoId) removeUploadQuietly(db, config.uploadsDir, outcome.oldPhotoId);
+    setFlash(req, 'success', 'Compte modifié.');
     return res.redirect('/admin/comptes');
   });
 
@@ -217,13 +219,16 @@ export function userRoutes() {
       return true;
     })();
     if (!done) return res.page('errors/404', NOT_FOUND, 404);
-    return respond(res, req.managedUser, secret);
+    return respond(req, res, req.managedUser, secret);
   });
-  const toList = (res) => res.redirect('/admin/comptes');
+  const toList = (message) => (req, res) => {
+    setFlash(req, 'success', message);
+    res.redirect('/admin/comptes');
+  };
 
-  accountAction('desactiver', 'user.deactivate', { run: (db, id) => updateUser(db, id, { active: 0 }) }, toList);
+  accountAction('desactiver', 'user.deactivate', { run: (db, id) => updateUser(db, id, { active: 0 }) }, toList('Compte désactivé.'));
 
-  accountAction('reactiver', 'user.reactivate', { run: (db, id) => updateUser(db, id, { active: 1 }) }, toList);
+  accountAction('reactiver', 'user.reactivate', { run: (db, id) => updateUser(db, id, { active: 1 }) }, toList('Compte réactivé.'));
 
   accountAction('reinitialiser-mot-de-passe', 'user.reset_password', {
     prepare: async () => {
@@ -232,11 +237,11 @@ export function userRoutes() {
     },
     run: (db, id, secret) => updateUser(db, id, { password_hash: secret.hash, must_change_password: 1, failed_logins: 0,
       locked_until: null }),
-  }, (res, account, secret) => tempPasswordPage(res, { account, password: secret.password }));
+  }, (req, res, account, secret) => tempPasswordPage(res, { account, password: secret.password }));
 
   accountAction('reinitialiser-2fa', 'user.reset_2fa', {
     run: disableTotp,
-  }, toList);
+  }, toList('Double authentification réinitialisée.'));
 
   return router;
 }

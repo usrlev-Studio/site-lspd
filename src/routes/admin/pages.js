@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { requirePermission } from '../../authz/middleware.js';
+import { setFlash } from '../../auth/flash.js';
 import { authorityOf } from '../../authz/permissions.js';
 import { logAudit } from '../../models/audit.js';
 import { createPage, deletePage, findPage, listPages, updatePage } from '../../models/pages.js';
@@ -75,6 +76,7 @@ export function pageRoutes() {
       const id = createPage(db, { ...data, updatedBy: req.user.id });
       logAudit(db, { actorId: req.user.id, action: 'page.create', target: `page:${id}`, details: data.title, ip: req.ip });
     })();
+    setFlash(req, 'success', 'Document créé.');
     return res.redirect('/admin/documents');
   });
 
@@ -99,6 +101,7 @@ export function pageRoutes() {
         ip: req.ip });
       return true;
     })();
+    if (done) setFlash(req, 'success', 'Document modifié.');
     return done ? res.redirect('/admin/documents') : res.page('errors/404', NOT_FOUND, 404);
   });
 
@@ -112,6 +115,7 @@ export function pageRoutes() {
         ip: req.ip });
       return true;
     })();
+    if (done) setFlash(req, 'success', 'Document supprimé.');
     return done ? res.redirect('/admin/documents') : res.page('errors/404', NOT_FOUND, 404);
   });
 

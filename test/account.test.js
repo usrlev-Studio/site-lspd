@@ -92,7 +92,9 @@ test('désactivation 2FA (agent) : mot de passe requis, supprime secret, codes d
   assert.equal(wrong.status, 401);
   assert.ok(findUserById(db, u.id).totp_secret_enc);
   const ok = await postForm(agent, '/compte', '/compte/2fa/desactiver', { password: u.password });
-  assert.equal(ok.status, 200);
+  assert.equal(ok.status, 302);
+  assert.equal(ok.headers.location, '/compte');
+  assert.match((await agent.get('/compte')).text, /Double authentification désactivée/);
   const row = findUserById(db, u.id);
   assert.equal(row.totp_secret_enc, null);
   assert.equal(row.totp_last_step, null);
@@ -128,7 +130,8 @@ test('changement de mot de passe temporaire : autres sessions supprimées, sessi
   const agent = await loginAs(app, u);
   assert.equal(sessionCount(db), 2);
   const res = await postForm(agent, '/compte/mot-de-passe', '/compte/mot-de-passe', { new_password: NEW_PASSWORD, confirm_password: NEW_PASSWORD });
-  assert.equal(res.status, 200);
+  assert.equal(res.status, 302);
+  assert.equal(res.headers.location, '/compte');
   assert.equal(sessionCount(db), 1);
   assert.equal(findUserById(db, u.id).must_change_password, 0);
   assert.equal((await other.get('/compte')).headers.location, '/connexion');
@@ -158,8 +161,8 @@ test('changement normal : ancien mot de passe requis, règles de validation, con
     .send(`_csrf=${csrfFrom(await agent.get('/compte/mot-de-passe'))}&old_password[]=a&new_password[]=b`);
   assert.equal(arr.status, 401);
   const ok = await send({ old_password: u.password, new_password: NEW_PASSWORD, confirm_password: NEW_PASSWORD });
-  assert.equal(ok.status, 200);
-  assert.match(ok.text, /Mot de passe modifié/);
+  assert.equal(ok.status, 302);
+  assert.match((await agent.get('/compte')).text, /Mot de passe modifié/);
 });
 
 test('/compte et pages 2FA exigent une connexion ; POST sans CSRF refusé', async () => {

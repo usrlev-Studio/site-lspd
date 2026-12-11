@@ -57,3 +57,8 @@ test('corps trop volumineux → 413 page française', async () => {
   assert.equal(res.status, 413);
   assert.match(res.text, /Contenu trop volumineux/);
 });
+
+test('Referrer-Policy same-origin (no-referrer ferait envoyer Origin: null aux formulaires des navigateurs)', async () => {
+  const { app } = makeApp();
+  assert.equal((await request(app).get('/')).headers['referrer-policy'], 'same-origin');
+});

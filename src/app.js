@@ -42,6 +42,8 @@ export function createApp({ db, config, routes }) {
 
   app.use(helmet({
     contentSecurityPolicy: { useDefaults: false, directives: CSP },
+    // no-referrer (défaut) ferait envoyer `Origin: null` aux formulaires par les navigateurs : le contrôle CSRF les refuserait.
+    referrerPolicy: { policy: 'same-origin' },
     strictTransportSecurity: { maxAge: 31536000, includeSubDomains: true },
   }));
   app.use(pageRenderer);

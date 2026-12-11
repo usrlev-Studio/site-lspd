@@ -61,7 +61,6 @@ main.container { flex: 1; padding-top: 2rem; padding-bottom: 2rem; }
 .inline-form { display: inline; margin: 0; }
 .link-button { background: none; border: 0; padding: 0; font: inherit; color: var(--text); cursor: pointer; }
 .link-button:hover { color: var(--accent); }
-.form-notice { color: var(--accent); margin: 0.75rem 0; }
 .muted { color: var(--muted); }
 .button-link { display: inline-block; text-decoration: none; }
 .qr { display: block; margin: 1rem auto; background: #fff; padding: 0.5rem; border-radius: 4px; }
@@ -121,3 +120,26 @@ main.container { flex: 1; padding-top: 2rem; padding-bottom: 2rem; }
 .temp-password { font-size: 1.5rem; text-align: center; padding: 1rem; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; user-select: all; }
 .form-card fieldset.permissions { margin: 1rem 0 0; padding: 0; border: 0; min-width: 0; }
 .form-card fieldset.permissions legend { padding: 0; font-family: var(--mono); font-size: 0.8rem; color: var(--muted); }
+
+.flash { margin: 0 0 1.25rem; padding: 0.7rem 1rem; border: 1px solid var(--border); border-left-width: 4px; border-radius: 4px; background: var(--card); }
+.flash-success { border-color: var(--ok); }
+.flash-error { border-color: var(--danger); color: #ffb4b4; }
+.menu-toggle, .menu-button { display: none; }
+.nav a:focus-visible, .link-button:focus-visible, .button:focus-visible, .menu-toggle:focus-visible + .menu-button {
+  outline: 2px solid var(--accent); outline-offset: 2px; }
+
+@media (max-width: 700px) {
+  .status { display: none; }
+  .header-inner { justify-content: space-between; }
+  .menu-toggle { display: block; position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .menu-button { display: inline-block; padding: 0.35rem 0.8rem; border: 1px solid var(--border); border-radius: 4px; cursor: pointer; }
+  .menu-toggle:checked + .menu-button { border-color: var(--accent); color: var(--accent); }
+  .nav { display: none; flex-direction: column; gap: 0; width: 100%; margin: 0 0 0.75rem; }
+  .menu-toggle:checked ~ .nav { display: flex; }
+  .nav a, .nav .link-button { display: block; width: 100%; padding: 0.6rem 0; text-align: left; border-top: 1px solid var(--border); }
+  .nav .inline-form { display: block; }
+  .announcement-row { flex-direction: column; align-items: flex-start; }
+  .row-actions { flex-wrap: wrap; white-space: normal; }
+  .detail-list { grid-template-columns: 1fr; }
+  .form-card { margin: 1rem auto; }
+}
