@@ -3,7 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch --env-file-if-exists=.env src/server.js",
@@ -13,6 +15,7 @@
     "reset-account": "node scripts/reset-account.js"
   },
   "dependencies": {
+    "argon2": "^0.45.2",
     "better-sqlite3": "^13.2.0",
     "ejs": "^7.0.2",
     "express": "5.3",
