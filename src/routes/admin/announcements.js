@@ -129,7 +129,8 @@ export function announcementRoutes() {
         let imageUploadId = oldId ? null : fresh.image_upload_id;
         if (image.filename) {
           imageUploadId = createUpload(db, { filename: image.filename, visibility: data.visibility, uploadedBy: req.user.id });
-        } else if (imageUploadId && data.visibility !== current.visibility) {
+        } else if (imageUploadId) {
+          // Toujours réaligné sur l'annonce, sans dépendre de l'état lu avant le traitement de l'image.
           setUploadVisibility(db, imageUploadId, data.visibility);
         }
         if (!updateAnnouncement(db, current.id, { ...data, imageUploadId })) throw GONE; // annule aussi l'upload créé

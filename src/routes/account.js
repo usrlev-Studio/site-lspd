@@ -70,6 +70,16 @@ export function accountRoutes() {
   });
 
   // Le secret en attente (chiffré) vit dans la session jusqu'à la confirmation par mot de passe + code valide.
+  // Illisible (TOTP_ENC_KEY changée, valeur altérée) : null, il est alors remplacé.
+  const pendingSecret = (req) => {
+    if (!req.session.pendingTotpEnc) return null;
+    try {
+      return decryptSecret(req.app.locals.config.totpKey, req.session.pendingTotpEnc);
+    } catch {
+      return null;
+    }
+  };
+
   const setupPage = (res, setup, error, status = 200) =>
     res.page('auth/2fa-setup', { title: 'Activer la double authentification', secret: setup.secret,
       qrDataUrl: setup.qrDataUrl, error }, status);
@@ -78,9 +88,8 @@ export function accountRoutes() {
     try {
       const { config } = req.app.locals;
       if (req.user.totp_enabled) return res.redirect('/compte');
-      if (req.session.pendingTotpEnc) {
-        return setupPage(res, await describeSecret(req.user.email, decryptSecret(config.totpKey, req.session.pendingTotpEnc)));
-      }
+      const pending = pendingSecret(req);
+      if (pending) return setupPage(res, await describeSecret(req.user.email, pending));
       const setup = await generateTotpSetup(req.user.email);
       setPendingTotp(req, encryptSecret(config.totpKey, setup.secret));
       return setupPage(res, setup);
@@ -93,9 +102,12 @@ export function accountRoutes() {
     try {
       const { db, config } = req.app.locals;
       const pendingEnc = req.session.pendingTotpEnc;
-      if (req.user.totp_enabled || !pendingEnc) return res.redirect('/compte/2fa/activer');
-      const retry = async (error, status) =>
-        setupPage(res, await describeSecret(req.user.email, decryptSecret(config.totpKey, pendingEnc)), error, status);
+      const pending = pendingSecret(req);
+      if (req.user.totp_enabled || !pending) {
+        if (pendingEnc) setPendingTotp(req, null);
+        return res.redirect('/compte/2fa/activer');
+      }
+      const retry = async (error, status) => setupPage(res, await describeSecret(req.user.email, pending), error, status);
       // Le mot de passe est exigé : une session volée ne suffit pas pour enrôler son propre TOTP.
       if (!await checkOwnPassword(db, findUserById(db, req.user.id), req.body?.password)) return await retry(WRONG_PASSWORD, 401);
       const codes = db.transaction(() => {

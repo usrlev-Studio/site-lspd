@@ -327,3 +327,16 @@ test('édition d\'une annonce supprimée entre-temps → 404, aucun orphelin ni 
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM uploads').get().n, 0);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'announcement.update'").get().n, 0);
 });
+
+test('modification sans nouvelle image : la visibilité de l\'image est toujours alignée sur celle de l\'annonce', async () => {
+  const { app, db, config } = makeApp();
+  const { agent } = await actor(app, db, config, { staff_role: 'admin' });
+  const internal = { ...BODY, visibility: 'agents' };
+  assert.equal((await postMultipart(agent, '/admin/annonces/nouvelle', '/admin/annonces/nouvelle', internal, await png())).status, 302);
+  const ann = db.prepare('SELECT * FROM announcements').get();
+  db.prepare("UPDATE uploads SET visibility = 'public' WHERE id = ?").run(ann.image_upload_id); // état divergent
+  const edit = await postMultipart(agent, '/admin/annonces', `/admin/annonces/${ann.id}/modifier`, internal);
+  assert.equal(edit.status, 302);
+  assert.equal(findUpload(db, ann.image_upload_id).visibility, 'agents');
+  assert.equal((await request(app).get(`/media/${ann.image_upload_id}`)).status, 404);
+});

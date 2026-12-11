@@ -1,9 +1,10 @@
 import { test } from 'node:test';
+import { randomBytes } from 'node:crypto';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import { makeApp, createTestUser, loginAs, csrfFrom, enrollTotp, totpCode } from './helpers.js';
 import { findUserById } from '../src/models/users.js';
-import { decryptSecret } from '../src/auth/totp.js';
+import { decryptSecret, encryptSecret } from '../src/auth/totp.js';
 
 const NEW_PASSWORD = 'Nouveau-secret-9731-xyz';
 const sessionCount = (db) => db.prepare('SELECT COUNT(*) AS n FROM sessions').get().n;
@@ -175,4 +176,29 @@ test('/compte et pages 2FA exigent une connexion ; POST sans CSRF refusé', asyn
   const page = await agent.get('/compte');
   assert.match(page.text, /Mon compte/);
   assert.match(page.text, /Activer la double authentification/);
+});
+
+test('secret 2FA en attente illisible (TOTP_ENC_KEY changée) : nouveau secret proposé, jamais de 500', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const { app, db, config } = makeApp();
+  const u = await createTestUser(db);
+  const agent = await loginAs(app, u);
+  assert.equal((await agent.get('/compte/2fa/activer')).status, 200);
+  const foreign = encryptSecret(randomBytes(32), 'JBSWY3DPEHPK3PXP');
+  const pending = () => db.prepare('SELECT pending_totp_enc FROM sessions').get().pending_totp_enc;
+
+  db.prepare('UPDATE sessions SET pending_totp_enc = ?').run(foreign);
+  const page = await agent.get('/compte/2fa/activer');
+  assert.equal(page.status, 200);
+  assert.notEqual(pending(), foreign);
+  assert.ok(page.text.includes(decryptSecret(config.totpKey, pending())));
+
+  db.prepare('UPDATE sessions SET pending_totp_enc = ?').run(foreign);
+  const res = await agent.post('/compte/2fa/activer').type('form')
+    .send({ _csrf: csrfFrom(page), password: u.password, code: '123456' });
+  assert.equal(res.status, 302);
+  assert.equal(res.headers.location, '/compte/2fa/activer');
+  assert.equal(pending(), null);
+  assert.equal(findUserById(db, u.id).failed_logins, 0);
+  assert.equal((await agent.get('/compte/2fa/activer')).status, 200);
 });
