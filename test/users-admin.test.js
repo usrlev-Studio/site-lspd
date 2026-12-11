@@ -317,3 +317,16 @@ test('modifier l\'email : accepté (minuscules, audit, sessions coupées) ; doub
   assert.equal((await post(agent, edit, edit, { ...base, email: 'nouveau.mail@lspd.test', first_name: 'Autre' })).status, 302);
   assert.equal((await keep.get('/agent')).status, 200);
 });
+
+test('email démesuré (150 000 caractères) : 400 immédiat, l\'expression régulière ne bloque pas le serveur', async () => {
+  const { app, db, config } = makeApp();
+  const { agent } = await actor(app, db, config, { staff_role: 'admin' });
+  const token = csrfFrom(await agent.get('/admin/comptes/nouveau'));
+  const started = Date.now();
+  const res = await agent.post('/admin/comptes/nouveau').type('form')
+    .send({ _csrf: token, ...newFields(db, { email: `a@${'.'.repeat(150_000)}@` }) });
+  const elapsed = Date.now() - started;
+  assert.equal(res.status, 400);
+  assert.match(res.text, /ne doit pas dépasser 254 caractères/);
+  assert.ok(elapsed < 1000, `${elapsed} ms`);
+});

@@ -17,9 +17,11 @@ const NOT_FOUND = { title: 'Page introuvable' };
 const RANK_ERROR = 'Le grade est invalide ou supérieur à votre autorité.';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// `abort` : au-delà de 254 caractères l'expression régulière n'est pas évaluée (coût quadratique sur une longue chaîne).
 const FormSchema = z.object({
   email: z.string('L\'adresse email est invalide.').trim().toLowerCase()
-    .max(254, 'L\'adresse email ne doit pas dépasser 254 caractères.').regex(EMAIL_RE, 'L\'adresse email est invalide.'),
+    .max(254, { message: 'L\'adresse email ne doit pas dépasser 254 caractères.', abort: true })
+    .regex(EMAIL_RE, 'L\'adresse email est invalide.'),
   first_name: z.string('Le prénom est invalide.').trim().min(1, 'Le prénom est obligatoire.')
     .max(40, 'Le prénom ne doit pas dépasser 40 caractères.'),
   last_name: z.string('Le nom est invalide.').trim().min(1, 'Le nom est obligatoire.')

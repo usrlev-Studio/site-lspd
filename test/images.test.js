@@ -165,3 +165,18 @@ test('média : id malformé, inconnu, fichier manquant -> 404', async () => {
   const id2 = createUpload(db, { filename: 'B'.repeat(22) + '.webp', visibility: 'public', uploadedBy: null });
   assert.equal((await request(app).get(`/media/${id2}`)).status, 404);
 });
+
+test('images traitées une par une, un seul fil libvips : le pic mémoire reste celui d\'une image', async () => {
+  const { config } = makeApp();
+  const big = await sharp({ create: { width: 3000, height: 2000, channels: 3, background: '#357' } }).png().toBuffer();
+  let max = 0;
+  const timer = setInterval(() => { max = Math.max(max, sharp.counters().process); }, 1);
+  try {
+    await Promise.all([1, 2, 3, 4].map(() => processImage(big, { uploadsDir: config.uploadsDir })));
+  } finally {
+    clearInterval(timer);
+  }
+  assert.equal(readdirSync(config.uploadsDir).length, 4);
+  assert.ok(max <= 1, `traitements simultanés : ${max}`);
+  assert.equal(sharp.concurrency(), 1);
+});
