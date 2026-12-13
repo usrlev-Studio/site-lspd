@@ -105,13 +105,13 @@ Restauration : serveur arrêté, remettre `data/` (et `.env`) puis redémarrer.
 ## Déploiement avec Docker (recommandé)
 
 L'image embarque Node 24 : le Node du serveur n'est pas utilisé. Le conteneur tourne en utilisateur non root
-(uid 1000), système de fichiers en lecture seule, sans capacités, limité à 256 Mo, relancé automatiquement.
+(uid 10001, distinct des comptes du serveur), système de fichiers en lecture seule, sans capacités, limité à 256 Mo, relancé automatiquement.
 
 ```sh
 git clone <dépôt> /opt/lspd && cd /opt/lspd
 cp .env.example .env              # renseigner TOTP_ENC_KEY, TRUST_PROXY=1
 chmod 600 .env
-mkdir -p data && chown 1000:1000 data && chmod 700 data
+mkdir -p data && chown 10001:10001 data && chmod 700 data
 docker compose up -d --build
 docker compose exec lspd node scripts/create-founder.js
 ```

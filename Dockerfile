@@ -16,7 +16,7 @@ COPY src ./src
 COPY public ./public
 COPY scripts ./scripts
 
-# Utilisateur non root fourni par l'image (uid 1000) : le volume data/ doit lui appartenir.
-USER node
+# Utilisateur non root dédié (uid 10001, distinct des comptes du serveur) : le volume data/ doit lui appartenir.
+USER 10001:10001
 EXPOSE 3000
 CMD ["node", "--max-semi-space-size=2", "src/server.js"]
