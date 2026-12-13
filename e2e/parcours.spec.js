@@ -30,10 +30,16 @@ async function login(page, email, password) {
 test('Founder : connexion, 2FA, création d\'un Sergeant I, annonce publique avec image', async ({ page }) => {
   await login(page, FOUNDER.email, FOUNDER.password);
   await expect(page).toHaveURL(/\/compte\/2fa\/activer$/);
-  await page.getByRole('link', { name: 'Passer pour l\'instant' }).click();
-  await expect(page.getByRole('heading', { name: 'Continuer sans double authentification ?' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Continuer sans 2FA' })).toHaveAttribute('href', '/agent');
-  await page.getByRole('link', { name: 'Activer maintenant' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Continuer sans double authentification ?' });
+  await expect(confirm).toBeHidden();
+  await page.getByRole('button', { name: 'Passer pour l\'instant' }).click();
+  await expect(confirm).toBeVisible();
+  await expect(confirm.getByRole('link', { name: 'Continuer sans 2FA' })).toHaveAttribute('href', '/agent');
+  await page.keyboard.press('Escape');
+  await expect(confirm).toBeHidden();
+  await page.getByRole('button', { name: 'Passer pour l\'instant' }).click();
+  await confirm.getByRole('button', { name: 'Activer maintenant' }).click();
+  await expect(confirm).toBeHidden();
   await expect(page).toHaveURL(/\/compte\/2fa\/activer$/);
   const secret = (await page.locator('p', { hasText: 'Saisie manuelle' }).locator('.mono').innerText()).trim();
   await page.getByLabel('Mot de passe actuel').fill(FOUNDER.password);

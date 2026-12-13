@@ -61,6 +61,11 @@ main.container { flex: 1; padding-top: 2rem; padding-bottom: 2rem; }
 .inline-form { display: inline; margin: 0; }
 .link-button { background: none; border: 0; padding: 0; font: inherit; color: var(--text); cursor: pointer; }
 .link-button:hover { color: var(--accent); }
+.skip-link { margin-top: 1rem; color: var(--muted); }
+.confirm-popover { width: calc(100% - 2rem); max-width: 420px; padding: 1.25rem; background: var(--card); color: var(--text);
+  border: 1px solid var(--border); border-radius: 6px; }
+.confirm-popover::backdrop { background: rgb(0 0 0 / 0.6); }
+.confirm-popover h2 { margin-top: 0; font-size: 1.15rem; }
 .muted { color: var(--muted); }
 .button-link { display: inline-block; text-decoration: none; }
 .qr { display: block; margin: 1rem auto; background: #fff; padding: 0.5rem; border-radius: 4px; }

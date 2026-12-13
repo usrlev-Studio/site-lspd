@@ -97,12 +97,6 @@ export function accountRoutes() {
     }
   });
 
-  // Confirmation avant de continuer sans 2FA (lien « Passer » de la page d'activation).
-  router.get('/compte/2fa/passer', (req, res) => {
-    if (req.user.totp_enabled) return res.redirect('/compte');
-    return res.page('auth/2fa-skip', { title: 'Continuer sans double authentification' });
-  });
-
   router.post('/compte/2fa/activer', async (req, res, next) => {
     try {
       const { db, config } = req.app.locals;
