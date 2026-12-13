@@ -120,6 +120,29 @@ Le site écoute sur `127.0.0.1:3300` (seul nginx y accède) ; `HOST` et `PORT` d
 `docker-compose.yml`. Mise à jour : `git pull && docker compose up -d --build`. Les notes ci-dessous (nginx,
 `TRUST_PROXY`, sauvegarde) restent valables ; la partie systemd ne sert que sans Docker.
 
+### Sauvegarde automatique (Docker)
+
+`deploy/sauvegarde.sh` fait une copie à chaud cohérente de la base (vérifiée par `integrity_check`) et des
+images, dans `/var/backups/lspd/lspd-AAAAMMJJ-HHMM.tar.zst` (root, 600), et garde 14 jours. `.env` n'y est pas :
+garder `TOTP_ENC_KEY` à part (gestionnaire de mots de passe). Tâche quotidienne, `/etc/cron.d/lspd-backup` :
+
+```
+45 4 * * * root bash /opt/lspd/deploy/sauvegarde.sh >> /var/log/lspd-backup.log 2>&1
+```
+
+Restauration (le site est arrêté pendant l'opération) :
+
+```sh
+cd /opt/lspd && R=$(mktemp -d)
+tar --zstd -xf /var/backups/lspd/lspd-<date>.tar.zst -C "$R"
+docker compose stop lspd
+rm -f data/lspd.db data/lspd.db-wal data/lspd.db-shm   # supprimer aussi -wal/-shm, sinon base corrompue
+cp "$R/lspd.db" data/lspd.db && rm -rf data/uploads && cp -a "$R/uploads" data/uploads
+chown -R 10001:10001 data && docker compose start lspd && rm -rf "$R"
+```
+
+Ces archives restent sur le VPS : en copier régulièrement une ailleurs (`scp root@<vps>:/var/backups/lspd/… .`).
+
 ## Notes de déploiement
 
 - Derrière nginx (HTTPS) : `proxy_set_header Host $host;` (le contrôle CSRF compare l'en-tête `Origin` à
