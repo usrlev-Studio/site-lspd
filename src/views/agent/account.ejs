@@ -16,16 +16,12 @@
   <h2 class="section-title">DOUBLE AUTHENTIFICATION</h2>
   <% if (user.totp_enabled) { %>
     <p>Activée.</p>
-    <% if (canDisable2fa) { %>
     <form method="post" action="/compte/2fa/desactiver" class="form-card">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label for="password">Mot de passe actuel</label>
       <input id="password" name="password" type="password" maxlength="128" autocomplete="current-password" required>
       <button type="submit" class="button">Désactiver</button>
     </form>
-    <% } else { %>
-    <p class="muted">Obligatoire pour votre compte.</p>
-    <% } %>
   <% } else { %>
     <p>Désactivée.</p>
     <a href="/compte/2fa/activer">Activer la double authentification</a>

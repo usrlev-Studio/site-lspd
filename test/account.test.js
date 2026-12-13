@@ -14,19 +14,41 @@ async function postForm(agent, from, path, body) {
   return agent.post(path).type('form').send({ _csrf: csrfFrom(page), ...body });
 }
 
-test('admin.access sans 2FA : toute page sauf /compte/2fa/activer redirige vers celle-ci', async () => {
+async function loginLocation(app, user) {
+  const agent = request.agent(app);
+  const page = await agent.get('/connexion');
+  const res = await agent.post('/connexion').type('form').send({ _csrf: csrfFrom(page), email: user.email, password: user.password });
+  return { agent, location: res.headers.location };
+}
+
+test('admin.access sans 2FA : activation proposée à la connexion, sans obligation', async () => {
   const { app, db } = makeApp();
+  const { agent, location } = await loginLocation(app, await createTestUser(db, { staff_role: 'admin' }));
+  assert.equal(location, '/compte/2fa/activer');
+  for (const path of ['/agent', '/compte', '/compte/mot-de-passe']) assert.equal((await agent.get(path)).status, 200, path);
+  const setup = await agent.get('/compte/2fa/activer');
+  assert.equal(setup.status, 200);
+  assert.match(setup.text, /href="\/compte\/2fa\/passer"/);
+});
+
+test('agent sans admin.access ni 2FA : connexion directe vers /agent', async () => {
+  const { app, db } = makeApp();
+  assert.equal((await loginLocation(app, await createTestUser(db))).location, '/agent');
+});
+
+test('passer la 2FA : page de confirmation avec le risque, activer ou continuer', async () => {
+  const { app, db, config } = makeApp();
   const admin = await createTestUser(db, { staff_role: 'admin' });
   const agent = await loginAs(app, admin);
-  for (const path of ['/agent', '/compte', '/compte/mot-de-passe', '/inconnu']) {
-    const res = await agent.get(path);
-    assert.equal(res.status, 302, path);
-    assert.equal(res.headers.location, '/compte/2fa/activer', path);
-  }
-  assert.equal((await agent.get('/compte/2fa/activer')).status, 200);
-  assert.equal((await agent.get('/img/badge.svg')).status, 200);
-  assert.equal((await postForm(agent, '/compte/2fa/activer', '/deconnexion', {})).status, 302);
-  assert.equal(sessionCount(db), 0);
+  const page = await agent.get('/compte/2fa/passer');
+  assert.equal(page.status, 200);
+  assert.match(page.text, /Continuer sans double authentification \?/);
+  assert.match(page.text, /mot de passe suffit/);
+  assert.match(page.text, /href="\/compte\/2fa\/activer"/);
+  assert.match(page.text, /href="\/agent"/);
+  assert.equal(findUserById(db, admin.id).totp_secret_enc, null);
+  enrollTotp(db, config, admin.id);
+  assert.equal((await agent.get('/compte/2fa/passer')).headers.location, '/compte');
 });
 
 test('activation 2FA : QR, mauvais code gardé en attente, bon code → codes de secours, accès rendu', async () => {
@@ -65,7 +87,7 @@ test('activation 2FA : QR, mauvais code gardé en attente, bon code → codes de
   assert.equal((await agent.get('/compte/2fa/activer')).headers.location, '/compte');
 });
 
-test('désactivation 2FA refusée pour un compte admin.access', async () => {
+test('désactivation 2FA possible pour un compte admin.access (mot de passe requis)', async () => {
   const { app, db, config } = makeApp();
   const admin = await createTestUser(db, { staff_role: 'admin' });
   const secret = enrollTotp(db, config, admin.id);
@@ -73,10 +95,12 @@ test('désactivation 2FA refusée pour un compte admin.access', async () => {
   const page = await login.get('/connexion');
   await login.post('/connexion').type('form').send({ _csrf: csrfFrom(page), email: admin.email, password: admin.password });
   await postForm(login, '/connexion/2fa', '/connexion/2fa', { code: totpCode(secret) });
-  const res = await postForm(login, '/compte', '/compte/2fa/desactiver', { password: admin.password });
-  assert.equal(res.status, 403);
+  assert.match((await login.get('/compte')).text, /desactiver/);
+  assert.equal((await postForm(login, '/compte', '/compte/2fa/desactiver', { password: 'mauvais-mot-de-passe' })).status, 401);
   assert.ok(findUserById(db, admin.id).totp_secret_enc);
-  assert.doesNotMatch((await login.get('/compte')).text, /desactiver/);
+  const res = await postForm(login, '/compte', '/compte/2fa/desactiver', { password: admin.password });
+  assert.equal(res.status, 302);
+  assert.equal(findUserById(db, admin.id).totp_secret_enc, null);
 });
 
 test('désactivation 2FA (agent) : mot de passe requis, supprime secret, codes de secours et pas utilisé', async () => {
@@ -115,13 +139,14 @@ test('must_change_password : redirigé vers /compte/mot-de-passe ; /deconnexion 
   assert.equal((await agent.post('/deconnexion').type('form').send({ _csrf: csrfFrom(page) })).status, 302);
 });
 
-test('must_change_password admin : mot de passe d\'abord, puis activation 2FA', async () => {
+test('must_change_password admin : mot de passe d\'abord, puis activation 2FA proposée', async () => {
   const { app, db } = makeApp();
   const u = await createTestUser(db, { staff_role: 'admin', must_change_password: true });
   const agent = await loginAs(app, u);
   assert.equal((await agent.get('/compte/2fa/activer')).headers.location, '/compte/mot-de-passe');
-  await postForm(agent, '/compte/mot-de-passe', '/compte/mot-de-passe', { new_password: NEW_PASSWORD, confirm_password: NEW_PASSWORD });
-  assert.equal((await agent.get('/agent')).headers.location, '/compte/2fa/activer');
+  const res = await postForm(agent, '/compte/mot-de-passe', '/compte/mot-de-passe', { new_password: NEW_PASSWORD, confirm_password: NEW_PASSWORD });
+  assert.equal(res.headers.location, '/compte/2fa/activer');
+  assert.equal((await agent.get('/agent')).status, 200);
 });
 
 test('changement de mot de passe temporaire : autres sessions supprimées, session courante gardée', async () => {
@@ -168,7 +193,7 @@ test('changement normal : ancien mot de passe requis, règles de validation, con
 
 test('/compte et pages 2FA exigent une connexion ; POST sans CSRF refusé', async () => {
   const { app, db } = makeApp();
-  for (const path of ['/compte', '/compte/mot-de-passe', '/compte/2fa/activer']) {
+  for (const path of ['/compte', '/compte/mot-de-passe', '/compte/2fa/activer', '/compte/2fa/passer']) {
     assert.equal((await request(app).get(path)).headers.location, '/connexion', path);
   }
   const agent = await loginAs(app, await createTestUser(db));

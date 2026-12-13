@@ -1,6 +1,5 @@
 import { Router } from 'express';
-import { requireAuth } from '../authz/middleware.js';
-import { hasPermission } from '../authz/permissions.js';
+import { requireAuth, suggest2fa } from '../authz/middleware.js';
 import { hashPassword, verifyPassword, verifyDummy, validateNewPassword } from '../auth/passwords.js';
 import { reserveAttempt, confirmSuccess } from '../auth/lockout.js';
 import { setFlash } from '../auth/flash.js';
@@ -34,8 +33,7 @@ export function accountRoutes() {
   // Les données du compte sont relues : la page reflète l'état après modification.
   const accountPage = (req, res, extras = {}, status = 200) => {
     res.locals.user = loadSessionUser(req.app.locals.db, req.user.id);
-    return res.page('agent/account', { title: 'Mon compte', canDisable2fa: !hasPermission(res.locals.user, 'admin.access'),
-      ...extras }, status);
+    return res.page('agent/account', { title: 'Mon compte', ...extras }, status);
   };
 
   const passwordPage = (res, error, status = 400) =>
@@ -63,7 +61,8 @@ export function accountRoutes() {
       destroyUserSessions(db, user.id, { exceptIdHash: req.session.idHash });
       logAudit(db, { actorId: user.id, action: 'account.password_changed', ip: req.ip });
       setFlash(req, 'success', 'Mot de passe modifié. Vos autres sessions ont été fermées.');
-      return res.redirect('/compte');
+      // Après un mot de passe temporaire, la 2FA est proposée comme à la connexion.
+      return res.redirect(req.user.must_change_password && suggest2fa(req.user) ? '/compte/2fa/activer' : '/compte');
     } catch (err) {
       return next(err);
     }
@@ -98,6 +97,12 @@ export function accountRoutes() {
     }
   });
 
+  // Confirmation avant de continuer sans 2FA (lien « Passer » de la page d'activation).
+  router.get('/compte/2fa/passer', (req, res) => {
+    if (req.user.totp_enabled) return res.redirect('/compte');
+    return res.page('auth/2fa-skip', { title: 'Continuer sans double authentification' });
+  });
+
   router.post('/compte/2fa/activer', async (req, res, next) => {
     try {
       const { db, config } = req.app.locals;
@@ -126,9 +131,6 @@ export function accountRoutes() {
   router.post('/compte/2fa/desactiver', async (req, res, next) => {
     try {
       const { db } = req.app.locals;
-      if (hasPermission(req.user, 'admin.access')) {
-        return accountPage(req, res, { error: 'La double authentification est obligatoire pour votre compte.' }, 403);
-      }
       if (!req.user.totp_enabled) return res.redirect('/compte');
       if (!await checkOwnPassword(db, findUserById(db, req.user.id), req.body?.password)) {
         return accountPage(req, res, { error: WRONG_PASSWORD }, 401);

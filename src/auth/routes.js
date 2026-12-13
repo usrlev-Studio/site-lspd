@@ -6,6 +6,7 @@ import { verifySecondFactor } from './totp.js';
 import { findUserByEmail, findUserById, loadSessionUser } from '../models/users.js';
 import { setFlash } from './flash.js';
 import { logAudit } from '../models/audit.js';
+import { suggest2fa } from '../authz/middleware.js';
 
 const GENERIC_ERROR = 'Identifiants invalides.';
 const GENERIC_2FA_ERROR = 'Code invalide.';
@@ -59,7 +60,8 @@ export function authRoutes({ loginLimiter, twoFactorLimiter, pageLimiter }) {
       const needs2fa = sessionUser.totp_enabled;
       startSession(req, res, { userId: user.id, state: needs2fa ? 'pending_2fa' : 'authenticated' });
       logAudit(db, { actorId: user.id, action: 'auth.login', ip: req.ip });
-      return res.redirect(needs2fa ? '/connexion/2fa' : '/agent');
+      if (needs2fa) return res.redirect('/connexion/2fa');
+      return res.redirect(suggest2fa(sessionUser) ? '/compte/2fa/activer' : '/agent');
     } catch (err) {
       return next(err);
     }

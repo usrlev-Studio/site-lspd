@@ -30,6 +30,11 @@ async function login(page, email, password) {
 test('Founder : connexion, 2FA, création d\'un Sergeant I, annonce publique avec image', async ({ page }) => {
   await login(page, FOUNDER.email, FOUNDER.password);
   await expect(page).toHaveURL(/\/compte\/2fa\/activer$/);
+  await page.getByRole('link', { name: 'Passer pour l\'instant' }).click();
+  await expect(page.getByRole('heading', { name: 'Continuer sans double authentification ?' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Continuer sans 2FA' })).toHaveAttribute('href', '/agent');
+  await page.getByRole('link', { name: 'Activer maintenant' }).click();
+  await expect(page).toHaveURL(/\/compte\/2fa\/activer$/);
   const secret = (await page.locator('p', { hasText: 'Saisie manuelle' }).locator('.mono').innerText()).trim();
   await page.getByLabel('Mot de passe actuel').fill(FOUNDER.password);
   await page.getByLabel('Code à 6 chiffres').fill(generateSync({ secret }));

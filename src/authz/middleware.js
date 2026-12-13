@@ -7,19 +7,15 @@ export function requireAuth(req, res, next) {
 
 const isOpenPath = (path) => path === '/deconnexion' || path.startsWith('/media/');
 
-// Contraintes de compte (sessions authentifiées uniquement) : mot de passe temporaire à changer d'abord,
-// puis 2FA obligatoire pour les comptes disposant de admin.access.
+// Contrainte de compte (sessions authentifiées uniquement) : un mot de passe temporaire doit être changé d'abord.
 export function enforceAccountGates(req, res, next) {
   const { user } = req;
-  if (!user || isOpenPath(req.path)) return next();
-  if (user.must_change_password) {
-    return req.path === '/compte/mot-de-passe' ? next() : res.redirect('/compte/mot-de-passe');
-  }
-  if (!user.totp_enabled && hasPermission(user, 'admin.access')) {
-    return req.path === '/compte/2fa/activer' ? next() : res.redirect('/compte/2fa/activer');
-  }
-  return next();
+  if (!user || isOpenPath(req.path) || !user.must_change_password) return next();
+  return req.path === '/compte/mot-de-passe' ? next() : res.redirect('/compte/mot-de-passe');
 }
+
+// La 2FA est proposée (non imposée) à la connexion des comptes admin.access qui ne l'ont pas.
+export const suggest2fa = (user) => !user.totp_enabled && hasPermission(user, 'admin.access');
 
 function assertKnown(perms) {
   if (!perms.length) throw new Error('requireAnyPermission : au moins une permission');
