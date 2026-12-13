@@ -63,7 +63,7 @@ test('Referrer-Policy same-origin (no-referrer ferait envoyer Origin: null aux f
   assert.equal((await request(app).get('/')).headers['referrer-policy'], 'same-origin');
 });
 
-test('requêtes mal formées (URI, charset, encodage, trop de champs) → 4xx propre, rien dans le journal d\'erreurs', async (t) => {
+test('requêtes mal formées (URI, charset, encodage, trop de champs) → 4xx propre, ligne courte sans pile hors 400/404/413', async (t) => {
   const log = t.mock.method(console, 'error', () => {});
   const { app } = makeApp();
   const form = 'application/x-www-form-urlencoded';
@@ -82,7 +82,30 @@ test('requêtes mal formées (URI, charset, encodage, trop de champs) → 4xx pr
     assert.match(res.text, text);
     assert.doesNotMatch(res.text, /Error|at /);
   }
+  // Les deux 415 (charset, encodage) sont journalisés en une ligne chacun, sans pile ; 400 et 413 ne le sont pas.
+  assert.equal(log.mock.callCount(), 2);
+  for (const call of log.mock.calls) {
+    assert.equal(call.arguments.length, 1);
+    assert.match(call.arguments[0], /^Requête refusée \(415\) : /);
+    assert.doesNotMatch(call.arguments[0], /\n/);
+  }
+});
+
+test('erreur 4xx levée par une bibliothèque : 404 → page 404 sans journal, 403 → page 403 journalisée sans pile', async (t) => {
+  const log = t.mock.method(console, 'error', () => {});
+  const fail = (status) => () => { throw Object.assign(new Error(`refus ${status}`), { status }); };
+  const { app } = makeApp({ routes: (a) => { a.get('/__404', fail(404)); a.get('/__403', fail(403)); a.get('/__409', fail(409)); } });
+  const notFound = await request(app).get('/__404');
+  assert.equal(notFound.status, 404);
+  assert.match(notFound.text, /Page introuvable/);
   assert.equal(log.mock.callCount(), 0);
+  const forbidden = await request(app).get('/__403');
+  assert.equal(forbidden.status, 403);
+  assert.match(forbidden.text, /Accès refusé/);
+  const other = await request(app).get('/__409');
+  assert.equal(other.status, 400);
+  assert.match(other.text, /Requête invalide/);
+  assert.deepEqual(log.mock.calls.map((c) => c.arguments), [['Requête refusée (403) : refus 403'], ['Requête refusée (409) : refus 409']]);
 });
 
 test('NODE_ENV de la configuration appliqué à Express (cache des vues en production)', () => {

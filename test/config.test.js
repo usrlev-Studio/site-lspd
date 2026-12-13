@@ -31,3 +31,11 @@ test('loadConfig interprète COOKIE_SECURE et TRUST_PROXY', () => {
 test('loadConfig refuse un port invalide', () => {
   assert.throws(() => loadConfig({ TOTP_ENC_KEY: KEY, PORT: '99999' }), /PORT/);
 });
+
+test('loadConfig n\'accepte que NODE_ENV production, development ou test', () => {
+  assert.equal(loadConfig({ TOTP_ENC_KEY: KEY }).nodeEnv, 'production');
+  for (const v of ['production', 'development', 'test']) assert.equal(loadConfig({ TOTP_ENC_KEY: KEY, NODE_ENV: v }).nodeEnv, v);
+  for (const v of ['', 'prod', 'Production']) {
+    assert.throws(() => loadConfig({ TOTP_ENC_KEY: KEY, NODE_ENV: v }), /NODE_ENV doit valoir production, development ou test/);
+  }
+});

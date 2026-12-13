@@ -22,7 +22,7 @@ export function multipartImage(req, res, next) {
 const FORMATS = new Set(['jpeg', 'png', 'webp']);
 
 // Mémoire bornée : un seul fil libvips, aucun cache, et une image décodée à la fois (file d'attente) ;
-// une image de 24 Mpx coûte ~35 Mo au pic au lieu de ~95 Mo, et N envois simultanés ne cumulent pas.
+// une image de 24 Mpx coûte ~33 Mo au pic au lieu de ~95 Mo, et N envois simultanés ne cumulent pas.
 sharp.cache(false);
 sharp.concurrency(1);
 let queue = Promise.resolve();

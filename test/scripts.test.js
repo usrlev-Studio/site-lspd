@@ -59,3 +59,22 @@ test('createFounder : doublons en français, sans trace partielle', async () => 
   await assert.rejects(createFounder(db, { ...founder, email: 'z@lspd.gov' }), /Matricule déjà utilisé/);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM users').get().n, 1);
 });
+
+test('createFounder : email nettoyé (espaces, minuscules) comme dans le panel', async () => {
+  const db = openDb(':memory:');
+  const id = await createFounder(db, { ...founder, email: '  Chef.Founder@LSPD.Gov ' });
+  assert.equal(findUserById(db, id).email, 'chef.founder@lspd.gov');
+  assert.equal(db.prepare("SELECT target FROM audit_log WHERE action = 'founder.create'").get().target, 'chef.founder@lspd.gov');
+});
+
+test('resetAccount --reset-totp : secret, dernier pas TOTP et codes de secours effacés', async () => {
+  const db = openDb(':memory:');
+  const id = await createFounder(db, founder);
+  updateUser(db, id, { totp_secret_enc: 'x', totp_last_step: 123 });
+  db.prepare("INSERT INTO backup_codes (user_id, code_hash) VALUES (?, 'h1'), (?, 'h2')").run(id, id);
+  await resetAccount(db, founder.email, { resetTotp: true });
+  const u = findUserById(db, id);
+  assert.equal(u.totp_secret_enc, null);
+  assert.equal(u.totp_last_step, null);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM backup_codes WHERE user_id = ?').get(id).n, 0);
+});

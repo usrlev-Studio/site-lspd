@@ -13,7 +13,8 @@ const trustProxy = z.string().default('false').transform((v, ctx) => {
 });
 
 const schema = z.object({
-  NODE_ENV: z.string().default('production'),
+  NODE_ENV: z.enum(['production', 'development', 'test'], 'NODE_ENV doit valoir production, development ou test')
+    .default('production'),
   HOST: z.string().min(1).default('127.0.0.1'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   DB_FILE: z.string().min(1).default('data/lspd.db'),

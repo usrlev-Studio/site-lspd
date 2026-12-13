@@ -5,6 +5,7 @@ import { hashPassword, validateNewPassword, generateTempPassword } from '../src/
 import { findUserByEmail, updateUser } from '../src/models/users.js';
 import { findRankByName } from '../src/models/ranks.js';
 import { logAudit } from '../src/models/audit.js';
+import { disableTotp } from '../src/auth/totp.js';
 import { ask } from './prompt.js';
 
 export async function resetAccount(db, email, { password, resetTotp = false, rankName } = {}) {
@@ -22,9 +23,9 @@ export async function resetAccount(db, email, { password, resetTotp = false, ran
     fields.password_hash = await hashPassword(password);
     fields.must_change_password = 1;
   }
-  if (resetTotp) fields.totp_secret_enc = null;
   db.transaction(() => {
     updateUser(db, user.id, fields);
+    if (resetTotp) disableTotp(db, user.id); // secret, dernier pas TOTP et codes de secours
     db.prepare('DELETE FROM sessions WHERE user_id = ?').run(user.id);
     logAudit(db, { actorId: null, action: 'account.reset', target: user.email,
       details: JSON.stringify({ password: !!password, totp: resetTotp, rank: rankName ?? null }) });

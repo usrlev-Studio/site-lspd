@@ -25,7 +25,7 @@ cp .env.example .env
 
 | Variable | Rôle | Valeur conseillée |
 |---|---|---|
-| `NODE_ENV` | Mode d'exécution (`production` active le cache des vues) | `production` |
+| `NODE_ENV` | Mode d'exécution : `production`, `development` ou `test` (`production` active le cache des vues) | `production` |
 | `HOST` | Adresse d'écoute | `127.0.0.1` (seul le proxy est exposé) |
 | `PORT` | Port d'écoute | `3000` |
 | `DB_FILE` | Fichier de la base SQLite | `data/lspd.db` |
@@ -112,5 +112,8 @@ Restauration : serveur arrêté, remettre `data/` (et `.env`) puis redémarrer.
 - `COOKIE_SECURE=true` (le site doit être servi en HTTPS), `NODE_ENV=production`, `HOST=127.0.0.1`.
 - Le processus s'arrête volontairement sur erreur fatale : le faire relancer par le superviseur
   (systemd `Restart=always`), sous un utilisateur dédié non root.
-- Mémoire mesurée : ~80 Mo au démarrage, ~90 Mo après plusieurs milliers de requêtes ; une image envoyée
-  ajoute un pic d'environ 35 Mo (les images sont traitées une par une).
+- Lancer le site avec `npm start`, ou reprendre ses options dans l'`ExecStart` de systemd :
+  `node --max-semi-space-size=2 --env-file-if-exists=.env src/server.js`. Sans `--max-semi-space-size=2`, V8
+  laisse grossir son tas (sans fuite) et la mémoire dépasse 150 Mo après quelques milliers de requêtes.
+- Mémoire mesurée **sous Windows** (à refaire sur le VPS) avec `npm start` : ~80 Mo au démarrage, ~90 Mo après
+  plusieurs milliers de requêtes ; une image envoyée ajoute un pic d'environ 33 Mo (une image à la fois).

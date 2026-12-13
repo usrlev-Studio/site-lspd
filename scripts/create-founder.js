@@ -7,7 +7,8 @@ import { findRankByName } from '../src/models/ranks.js';
 import { logAudit } from '../src/models/audit.js';
 import { ask } from './prompt.js';
 
-export async function createFounder(db, { email, first_name, last_name, badge, rankName, password }) {
+export async function createFounder(db, { email: rawEmail, first_name, last_name, badge, rankName, password }) {
+  const email = String(rawEmail).trim().toLowerCase(); // même normalisation que le panel Comptes
   const rank = findRankByName(db, rankName);
   if (!rank) throw new Error(`Grade inconnu : ${rankName}`);
   const problem = validateNewPassword(password, { email });

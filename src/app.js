@@ -29,15 +29,21 @@ const CSP = {
 
 const TOO_LARGE = { view: 'errors/413', title: 'Contenu trop volumineux', status: 413 };
 const BAD_REQUEST = { view: 'errors/400', title: 'Requête invalide', status: 400 };
+const FORBIDDEN = { view: 'errors/403', title: 'Accès refusé', status: 403 };
+const NOT_FOUND = { view: 'errors/404', title: 'Page introuvable', status: 404 };
 
-// Erreur due à la requête (4xx : URI mal encodée, charset, corps trop gros, multipart invalide…) : page 400 ou 413,
-// sans journal ; null pour une erreur interne.
+// Erreur due à la requête (4xx : URI mal encodée, charset, corps trop gros, multipart invalide…) : page 403, 404 ou 413
+// si son statut l'indique, sinon 400 ; null pour une erreur interne.
 function clientErrorPage(err) {
   if (err instanceof multer.MulterError) return ['LIMIT_FILE_SIZE', 'LIMIT_FIELD_VALUE'].includes(err.code) ? TOO_LARGE : BAD_REQUEST;
   const status = err.status ?? err.statusCode;
-  if (status === 413) return TOO_LARGE;
-  return Number.isInteger(status) && status >= 400 && status < 500 ? BAD_REQUEST : null;
+  if (!Number.isInteger(status) || status < 400 || status >= 500) return null;
+  return { 403: FORBIDDEN, 404: NOT_FOUND, 413: TOO_LARGE }[status] ?? BAD_REQUEST;
 }
+
+// Statuts 4xx inhabituels : une ligne, sans pile (400, 404 et 413 sont courants et non journalisés).
+const QUIET_STATUSES = new Set([400, 404, 413]);
+const oneLine = (text) => String(text).replace(/[\r\n]+/g, ' ').slice(0, 200);
 
 // La page d'erreur elle-même n'a pas pu être rendue : texte brut, jamais de gabarit ni de trace.
 function fallback(err, res) {
@@ -89,7 +95,11 @@ export function createApp({ db, config, routes }) {
   app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);
     const page = clientErrorPage(err);
-    if (page) return res.page(page.view, { title: page.title }, page.status, (renderErr) => fallback(renderErr, res));
+    if (page) {
+      const status = err.status ?? err.statusCode ?? page.status;
+      if (!QUIET_STATUSES.has(status)) console.error(`Requête refusée (${status}) : ${oneLine(err.message)}`);
+      return res.page(page.view, { title: page.title }, page.status, (renderErr) => fallback(renderErr, res));
+    }
     console.error(err);
     return res.page('errors/500', { title: 'Erreur interne' }, 500, (renderErr) => fallback(renderErr, res));
   });
