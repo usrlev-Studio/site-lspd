@@ -4,7 +4,7 @@ import { openDb } from './db/index.js';
 import { createApp } from './app.js';
 import { purgeExpiredSessions } from './auth/sessions.js';
 
-// L'état du processus n'est plus fiable : on journalise puis on s'arrête, le superviseur (systemd) redémarre.
+// L'état du processus n'est plus fiable : on journalise puis on s'arrête, le superviseur (Docker ou systemd) redémarre.
 for (const kind of ['uncaughtException', 'unhandledRejection']) {
   process.on(kind, (err) => {
     console.error(`${kind}:`, err);

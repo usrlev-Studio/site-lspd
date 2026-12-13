@@ -102,6 +102,24 @@ Tout l'état du site est dans le dossier `data/` (base `lspd.db` et images `uplo
 Sauvegarder aussi `.env` (surtout `TOTP_ENC_KEY`) dans un endroit sûr, séparément.
 Restauration : serveur arrêté, remettre `data/` (et `.env`) puis redémarrer.
 
+## Déploiement avec Docker (recommandé)
+
+L'image embarque Node 24 : le Node du serveur n'est pas utilisé. Le conteneur tourne en utilisateur non root
+(uid 1000), système de fichiers en lecture seule, sans capacités, limité à 256 Mo, relancé automatiquement.
+
+```sh
+git clone <dépôt> /opt/lspd && cd /opt/lspd
+cp .env.example .env              # renseigner TOTP_ENC_KEY, TRUST_PROXY=1
+chmod 600 .env
+mkdir -p data && chown 1000:1000 data && chmod 700 data
+docker compose up -d --build
+docker compose exec lspd node scripts/create-founder.js
+```
+
+Le site écoute sur `127.0.0.1:3300` (seul nginx y accède) ; `HOST` et `PORT` du `.env` sont remplacés par
+`docker-compose.yml`. Mise à jour : `git pull && docker compose up -d --build`. Les notes ci-dessous (nginx,
+`TRUST_PROXY`, sauvegarde) restent valables ; la partie systemd ne sert que sans Docker.
+
 ## Notes de déploiement
 
 - Derrière nginx (HTTPS) : `proxy_set_header Host $host;` (le contrôle CSRF compare l'en-tête `Origin` à
