@@ -8,12 +8,13 @@ export function mediaRoutes() {
     if (!UPLOAD_ID.test(req.params.id)) return notFound();
     const row = findUpload(req.app.locals.db, req.params.id);
     if (!row || (row.visibility !== 'public' && !req.user)) return notFound();
-    const cache = row.visibility === 'public' ? 'public' : 'private';
+    // Publique : toujours revalidée (une image repassée en « agents » ne reste pas servie par un cache partagé).
+    const cache = row.visibility === 'public' ? 'no-cache' : 'private, max-age=3600';
     // Le nom vient de la base, jamais de l'URL ; `root` confine le chemin et les fichiers cachés sont refusés.
     return res.sendFile(row.filename, {
       root: req.app.locals.config.uploadsDir,
       dotfiles: 'deny',
-      headers: { 'Content-Type': 'image/webp', 'Cache-Control': `${cache}, max-age=3600`, 'Content-Disposition': 'inline' },
+      headers: { 'Content-Type': 'image/webp', 'Cache-Control': cache, 'Content-Disposition': 'inline' },
       cacheControl: false,
     }, (err) => {
       if (!err) return undefined;

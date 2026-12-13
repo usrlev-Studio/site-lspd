@@ -6,7 +6,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { makeApp, createTestUser, loginAs, csrfFrom, enrollTotp } from './helpers.js';
 import { findRankByName } from '../src/models/ranks.js';
-import { findUserByEmail, findUserById } from '../src/models/users.js';
+import { createUser, findUserByEmail, findUserById } from '../src/models/users.js';
 import { findUpload } from '../src/models/uploads.js';
 import { verifyPassword } from '../src/auth/passwords.js';
 
@@ -329,4 +329,17 @@ test('email démesuré (150 000 caractères) : 400 immédiat, l\'expression rég
   assert.equal(res.status, 400);
   assert.match(res.text, /ne doit pas dépasser 254 caractères/);
   assert.ok(elapsed < 1000, `${elapsed} ms`);
+});
+
+test('matricule : unicité insensible à la casse (création, modification, base)', async () => {
+  const { app, db, config } = makeApp();
+  grantUsers(db, 'Sergeant I');
+  const { agent } = await actor(app, db, config, { rankName: 'Sergeant I' });
+  const url = '/admin/comptes/nouveau';
+  assert.equal((await post(agent, url, url, newFields(db, { badge: 'Ab-1', email: 'un@lspd.test' }))).status, 200);
+  const dup = await post(agent, url, url, newFields(db, { badge: 'aB-1', email: 'deux@lspd.test' }));
+  assert.equal(dup.status, 400);
+  assert.match(dup.text, /Ce matricule est déjà utilisé\./);
+  const second = createUser(db, { email: 'trois@lspd.test', first_name: 'T', last_name: 'T', badge: 'zz-9', rank_id: rankId(db, 'Cadet'), password_hash: 'h' });
+  assert.throws(() => db.prepare("UPDATE users SET badge = 'AB-1' WHERE id = ?").run(second), /UNIQUE/);
 });

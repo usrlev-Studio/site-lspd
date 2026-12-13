@@ -4,6 +4,7 @@ import { reserveAttempt, confirmSuccess, releaseAttempt } from './lockout.js';
 import { startSession, destroySession } from './sessions.js';
 import { verifySecondFactor } from './totp.js';
 import { findUserByEmail, findUserById, loadSessionUser } from '../models/users.js';
+import { setFlash } from './flash.js';
 import { logAudit } from '../models/audit.js';
 
 const GENERIC_ERROR = 'Identifiants invalides.';
@@ -41,6 +42,7 @@ export function authRoutes({ loginLimiter, twoFactorLimiter, pageLimiter }) {
   router.get('/connexion', pageLimiter, (req, res) => {
     if (req.user) return res.redirect('/agent');
     if (!req.session) startSession(req, res, { state: 'anon' });
+    if (req.query.session === 'expiree') setFlash(req, 'error', 'Session expirée, reconnectez-vous.');
     return res.page('auth/login', { title: 'Connexion' });
   });
 

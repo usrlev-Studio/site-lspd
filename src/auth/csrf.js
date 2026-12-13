@@ -23,7 +23,10 @@ function originMatches(req) {
 export function csrfProtection(req, res, next) {
   if (req.method === 'GET' || req.method === 'HEAD') return next();
   const given = req.body?._csrf ?? req.get('x-csrf-token');
-  if (!originMatches(req) || !req.session || !tokensMatch(req.session.csrfToken, given)) {
+  if (!originMatches(req)) return res.page('errors/403', { title: 'Accès refusé' }, 403);
+  // Pas de session (expirée ou absente) : rien n'est exécuté, on renvoie vers la connexion plutôt que d'accuser un manque de droits.
+  if (!req.session) return res.redirect('/connexion?session=expiree');
+  if (!tokensMatch(req.session.csrfToken, given)) {
     return res.page('errors/403', { title: 'Accès refusé' }, 403);
   }
   return next();

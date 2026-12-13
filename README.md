@@ -115,5 +115,56 @@ Restauration : serveur arrêté, remettre `data/` (et `.env`) puis redémarrer.
 - Lancer le site avec `npm start`, ou reprendre ses options dans l'`ExecStart` de systemd :
   `node --max-semi-space-size=2 --env-file-if-exists=.env src/server.js`. Sans `--max-semi-space-size=2`, V8
   laisse grossir son tas (sans fuite) et la mémoire dépasse 150 Mo après quelques milliers de requêtes.
+- **Permissions des fichiers (VPS partagé)** : `data/lspd.db` (hashes, emails, secrets TOTP chiffrés), les images et
+  `.env` (`TOTP_ENC_KEY`) ne doivent être lisibles que par l'utilisateur du site, sinon un autre utilisateur du
+  serveur pourrait déchiffrer les secrets 2FA. Lancer le site par systemd avec un utilisateur dédié et `UMask=0077`,
+  puis restreindre l'existant (`WorkingDirectory` est indispensable : `.env` et `data/` sont relatifs) :
+
+  ```sh
+  sudo useradd --system --home /srv/sitelspd --shell /usr/sbin/nologin lspd
+  sudo chown -R lspd:lspd /srv/sitelspd
+  sudo chmod 600 /srv/sitelspd/.env
+  sudo chmod 700 /srv/sitelspd/data      # à refaire si data/ est créé plus tard
+  ```
+
+  `/etc/systemd/system/lspd.service` (adapter les chemins ; `which node` donne celui de Node) :
+
+  ```ini
+  [Unit]
+  Description=Site LSPD
+  After=network.target
+
+  [Service]
+  User=lspd
+  Group=lspd
+  WorkingDirectory=/srv/sitelspd
+  Environment=NODE_ENV=production
+  ExecStart=/usr/bin/node --max-semi-space-size=2 --env-file-if-exists=.env src/server.js
+  UMask=0077
+  Restart=always
+  RestartSec=2
+
+  [Install]
+  WantedBy=multi-user.target
+  ```
+
+  Puis `sudo systemctl enable --now lspd`.
+- **Envois de fichiers (nginx)** : toute requête authentifiée peut envoyer jusqu'à 2 Mo, mis en mémoire avant les
+  contrôles de droits ; limiter donc le volume et la concurrence côté nginx (à adapter) :
+
+  ```nginx
+  # http { ... } : clé vide = pas de limite, donc seuls les POST sont comptés
+  map $request_method $lspd_post_key { default ''; POST $binary_remote_addr; }
+  limit_req_zone  $lspd_post_key zone=lspd_post:10m rate=5r/s;
+  limit_conn_zone $binary_remote_addr zone=lspd_conn:10m;
+
+  # server { ... }
+  client_max_body_size 3m;
+  location / {
+      limit_req  zone=lspd_post burst=10 nodelay;
+      limit_conn lspd_conn 10;
+      proxy_pass http://127.0.0.1:3000;
+  }
+  ```
 - Mémoire mesurée **sous Windows** (à refaire sur le VPS) avec `npm start` : ~80 Mo au démarrage, ~90 Mo après
   plusieurs milliers de requêtes ; une image envoyée ajoute un pic d'environ 33 Mo (une image à la fois).

@@ -3,7 +3,7 @@ CREATE TABLE ranks (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, position 
 CREATE TABLE uploads (id TEXT PRIMARY KEY, filename TEXT NOT NULL UNIQUE,
   visibility TEXT NOT NULL CHECK (visibility IN ('public','agents')), uploaded_by INTEGER, created_at INTEGER NOT NULL);
 CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE,
-  first_name TEXT NOT NULL, last_name TEXT NOT NULL, badge TEXT NOT NULL UNIQUE,
+  first_name TEXT NOT NULL, last_name TEXT NOT NULL, badge TEXT NOT NULL UNIQUE COLLATE NOCASE,
   rank_id INTEGER NOT NULL REFERENCES ranks(id), staff_role TEXT CHECK (staff_role IN ('founder','admin')),
   password_hash TEXT NOT NULL, must_change_password INTEGER NOT NULL DEFAULT 1,
   totp_secret_enc TEXT, totp_last_step INTEGER, active INTEGER NOT NULL DEFAULT 1,

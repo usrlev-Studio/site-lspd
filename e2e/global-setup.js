@@ -5,18 +5,15 @@ import { openDb } from '../src/db/index.js';
 import { createFounder } from '../scripts/create-founder.js';
 import { FOUNDER, dbFile, e2eDir } from './env.js';
 
-const removeQuietly = (dir) => {
-  try {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
-  } catch { /* fichier encore ouvert (Windows) : sera purgé au prochain lancement */ }
-};
-
 // Le serveur (webServer) a déjà créé et migré la base ; on y ajoute le Founder.
-// Sous Windows le teardown passe avant l'arrêt du serveur : on purge donc aussi les anciens dossiers au démarrage.
+// Le nettoyage du dossier courant se fait à la sortie (env.js) ; ici on purge les restes d'un arrêt brutal.
 export default async function globalSetup() {
   const current = basename(e2eDir());
   for (const name of readdirSync(tmpdir())) {
-    if (name.startsWith('lspd-e2e-') && name !== current) removeQuietly(join(tmpdir(), name));
+    if (!name.startsWith('lspd-e2e-') || name === current) continue;
+    try {
+      rmSync(join(tmpdir(), name), { recursive: true, force: true, maxRetries: 5 });
+    } catch { /* encore utilisé par un autre lancement */ }
   }
   const db = openDb(dbFile());
   try {
@@ -24,5 +21,4 @@ export default async function globalSetup() {
   } finally {
     db.close();
   }
-  return () => removeQuietly(e2eDir());
 }

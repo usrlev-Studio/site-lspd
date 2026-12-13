@@ -78,3 +78,9 @@ test('resetAccount --reset-totp : secret, dernier pas TOTP et codes de secours e
   assert.equal(u.totp_last_step, null);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM backup_codes WHERE user_id = ?').get(id).n, 0);
 });
+
+test('createFounder : matricule déjà utilisé même avec une autre casse', async () => {
+  const db = openDb(':memory:');
+  await createFounder(db, { ...founder, badge: 'Ab1' });
+  await assert.rejects(createFounder(db, { ...founder, email: 'z@lspd.gov', badge: 'aB1' }), /Matricule déjà utilisé/);
+});

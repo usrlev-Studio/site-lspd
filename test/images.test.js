@@ -148,11 +148,11 @@ test('média agents : anonyme 404, connecté 200 image/webp', async () => {
   assert.equal(res.headers['x-content-type-options'], 'nosniff');
 });
 
-test('média public : anonyme 200, cache public', async () => {
+test('média public : anonyme 200, cache revalidé (jamais périmé en cache partagé)', async () => {
   const { app, id } = await mediaSetup('public');
   const res = await request(app).get(`/media/${id}`);
   assert.equal(res.status, 200);
-  assert.equal(res.headers['cache-control'], 'public, max-age=3600');
+  assert.equal(res.headers['cache-control'], 'no-cache');
 });
 
 test('média : id malformé, inconnu, fichier manquant -> 404', async () => {

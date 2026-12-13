@@ -107,7 +107,7 @@ test("identifiant de session régénéré à la connexion", async () => {
   assert.equal(old.status, 302);
 });
 
-test('POST sans jeton CSRF ou sans session : 403', async () => {
+test('POST sans jeton CSRF : 403 ; sans session : redirection connexion, jamais de connexion', async () => {
   const { app, db } = makeApp();
   const u = await createTestUser(db);
   const agent = request.agent(app);
@@ -117,7 +117,9 @@ test('POST sans jeton CSRF ou sans session : 403', async () => {
   const bad = await agent.post('/connexion').type('form').send({ _csrf: 'x', email: u.email, password: u.password });
   assert.equal(bad.status, 403);
   const noSession = await request(app).post('/connexion').type('form').send({ email: u.email, password: u.password });
-  assert.equal(noSession.status, 403);
+  assert.equal(noSession.status, 302);
+  assert.equal(noSession.headers.location, '/connexion?session=expiree');
+  assert.equal(sessionCount(db), 1);
 });
 
 test('POST avec Origin étranger : 403 ; Origin identique accepté', async () => {
@@ -309,4 +311,36 @@ test('purgeExpiredSessions et destroyUserSessions', async () => {
   assert.deepEqual(db.prepare('SELECT id_hash FROM sessions ORDER BY id_hash').all().map((r) => r.id_hash), ['b', 'e']);
   destroyUserSessions(db, u.id);
   assert.equal(sessionCount(db), 1);
+});
+
+test('CSRF : session expirée -> redirection vers /connexion avec message, aucune action exécutée', async () => {
+  const { app, db } = makeApp();
+  const u = await createTestUser(db);
+  const agent = await loginAs(app, u);
+  const token = csrfFrom(await agent.get('/compte'));
+  db.prepare('UPDATE sessions SET last_seen_at = ?').run(Date.now() - 2 * 3600_000 - 1000);
+  const hash = findUserById(db, u.id).password_hash;
+  const res = await agent.post('/compte/mot-de-passe').type('form')
+    .send({ _csrf: token, current_password: u.password, new_password: 'Nouveau-mot-de-passe-77' });
+  assert.equal(res.status, 302);
+  assert.equal(res.headers.location, '/connexion?session=expiree');
+  assert.equal(findUserById(db, u.id).password_hash, hash);
+  const login = await agent.get(res.headers.location);
+  assert.equal(login.status, 200);
+  assert.match(login.text, /Session expirée, reconnectez-vous\./);
+  assert.doesNotMatch((await agent.get('/connexion')).text, /Session expirée/);
+});
+
+test('CSRF : page de connexion périmée -> message de session expirée ; jeton faux avec session valide -> 403', async () => {
+  const { app, db } = makeApp();
+  const anon = request.agent(app);
+  const page = await anon.get('/connexion');
+  db.prepare('UPDATE sessions SET created_at = ?').run(Date.now() - 3600_000 - 1000);
+  const res = await anon.post('/connexion').type('form').send({ _csrf: csrfFrom(page), email: 'a@b.c', password: 'x' });
+  assert.equal(res.status, 302);
+  assert.equal(res.headers.location, '/connexion?session=expiree');
+  const live = request.agent(app);
+  await live.get('/connexion');
+  assert.equal((await live.post('/connexion').type('form').send({ _csrf: 'faux', email: 'a@b.c', password: 'x' })).status, 403);
+  assert.equal((await request(app).get('/connexion?session=autre')).text.includes('Session expirée'), false);
 });
