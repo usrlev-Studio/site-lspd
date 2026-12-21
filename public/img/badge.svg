@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Écusson">
-  <path d="M32 3 56 12v20c0 14-10 24-24 29C18 56 8 46 8 32V12z" fill="#161b22" stroke="#3b82f6" stroke-width="3" stroke-linejoin="round"/>
-  <path d="M32 11 49 17.5v14.5c0 10-7 17.5-17 21.5C22 49.5 15 42 15 32V17.5z" fill="none" stroke="#30363d" stroke-width="2"/>
-  <path d="m32 20 3.500 7.200 7.9 1.100-5.700 5.600 1.400 7.9L32 38l-7.100 3.800 1.400-7.9-5.700-5.600 7.9-1.100z" fill="#3b82f6"/>
-</svg>

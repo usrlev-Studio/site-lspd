@@ -9,11 +9,11 @@
   </dl>
 </section>
 <section class="card">
-  <h2 class="section-title">MOT DE PASSE</h2>
+  <h2 class="section-title">Mot de passe</h2>
   <a href="/compte/mot-de-passe">Changer le mot de passe</a>
 </section>
 <section class="card">
-  <h2 class="section-title">DOUBLE AUTHENTIFICATION</h2>
+  <h2 class="section-title">Double authentification</h2>
   <% if (user.totp_enabled) { %>
     <p>Activée.</p>
     <form method="post" action="/compte/2fa/desactiver" class="form-card">

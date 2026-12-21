@@ -4,6 +4,7 @@ import sharp from 'sharp';
 import { FOUNDER, SERGEANT_NEW_PASSWORD } from './env.js';
 
 const ANNOUNCEMENT_TITLE = 'Recrutement ouvert e2e';
+const SECOND_TITLE = 'Fermeture de Vespucci e2e';
 const SERGEANT = { email: 'sergeant@lspd.test', first_name: 'Sam', last_name: 'Sergeant', badge: 'S1' };
 const state = {}; // données transmises d'un scénario au suivant (exécution séquentielle)
 
@@ -71,7 +72,14 @@ test('Founder : connexion, 2FA, création d\'un Sergeant I, annonce publique ave
   await page.reload();
   await expect(page.locator('.flash')).toHaveCount(0);
 
-  await page.goto('/');
+  await page.goto('/admin/annonces/nouvelle');
+  await page.getByLabel('Titre').fill(SECOND_TITLE);
+  await page.getByLabel('Visibilité').selectOption('public');
+  await page.getByLabel('Contenu (Markdown)').fill('Travaux ce week-end.');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page).toHaveURL(/\/admin\/annonces$/);
+
+  await page.goto('/actualites');
   const card = page.locator('article', { hasText: ANNOUNCEMENT_TITLE });
   await expect(card).toBeVisible();
   await expect(card.locator('img.announcement-image')).toBeVisible();
@@ -86,10 +94,19 @@ test('Founder : connexion, 2FA, création d\'un Sergeant I, annonce publique ave
   }
 });
 
-test('visiteur : accueil puis détail d\'une annonce publique', async ({ page }) => {
+test('visiteur : accueil, encart Actualités puis détail d\'une annonce publique', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Los Santos Police Department' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Protéger et servir Los Santos' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Administration' })).toHaveCount(0);
+  // Encart : une seule actualité visible à la fois (la plus récente d'abord), flèches pour naviguer.
+  const news = page.getByRole('region', { name: 'Actualités' });
+  await expect(news.getByRole('link', { name: SECOND_TITLE })).toBeVisible();
+  await expect(news.getByRole('link', { name: ANNOUNCEMENT_TITLE })).toBeHidden();
+  await news.getByRole('button', { name: 'Actualité suivante' }).click();
+  await expect(news.getByRole('link', { name: ANNOUNCEMENT_TITLE })).toBeVisible();
+  await expect(news.getByRole('link', { name: SECOND_TITLE })).toBeHidden();
+  await page.getByRole('link', { name: 'Toutes les actualités' }).click();
+  await expect(page).toHaveURL(/\/actualites$/);
   await page.getByRole('link', { name: ANNOUNCEMENT_TITLE }).click();
   await expect(page).toHaveURL(/\/annonces\/\d+$/);
   await expect(page.getByText('Le LSPD recrute de nouveaux cadets.')).toBeVisible();
@@ -126,10 +143,10 @@ test.describe('affichage mobile 390×844', () => {
 
   test('menu utilisable et pas de défilement horizontal', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('link', { name: 'Connexion' })).toBeHidden();
+    await expect(page.getByRole('navigation').getByRole('link', { name: 'Connexion' })).toBeHidden();
     await page.getByText('Menu', { exact: true }).click();
-    await expect(page.getByRole('link', { name: 'Connexion' })).toBeVisible();
-    for (const path of ['/', '/connexion']) {
+    await expect(page.getByRole('navigation').getByRole('link', { name: 'Connexion' })).toBeVisible();
+    for (const path of ['/', '/actualites', '/connexion']) {
       await page.goto(path);
       expect(await noHorizontalScroll(page), path).toBe(true);
     }

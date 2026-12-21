@@ -1,5 +1,6 @@
 <h1>Espace agent</h1>
 <p class="lead">Bonjour, <%= user.first_name %> <%= user.last_name %>.</p>
+<p class="agent-id"><span>Grade <strong><%= user.rank_name %></strong></span><span>Matricule <strong class="mono"><%= user.badge %></strong></span></p>
 
 <nav class="admin-nav" aria-label="Espace agent">
   <a class="card admin-link" href="/agent/hierarchie"><strong>Hiérarchie</strong><span class="muted">Organigramme du département</span></a>

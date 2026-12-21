@@ -1,13 +1,18 @@
 import { Router } from 'express';
-import { announcementPage, findAnnouncement } from '../models/announcements.js';
+import { announcementPage, findAnnouncement, latestPublicAnnouncements } from '../models/announcements.js';
 
 const ID = /^[1-9][0-9]{0,9}$/;
+const HOME_NEWS_COUNT = 5;
 
 export function publicRoutes() {
   const router = Router();
   router.get('/', (req, res) => {
+    const news = latestPublicAnnouncements(req.app.locals.db, HOME_NEWS_COUNT);
+    res.page('public/home', { title: 'Accueil', banner: true, news });
+  });
+  router.get('/actualites', (req, res) => {
     const pager = announcementPage(req.app.locals.db, 'public', req.query.page);
-    res.page('public/home', { title: 'Accueil', pager, basePath: '/' });
+    res.page('public/news', { title: 'Actualités', pager, basePath: '/actualites' });
   });
   router.get('/annonces/:id', (req, res) => {
     const found = ID.test(req.params.id) ? findAnnouncement(req.app.locals.db, Number(req.params.id)) : undefined;

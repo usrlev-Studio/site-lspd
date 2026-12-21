@@ -1,14 +1,14 @@
 <header class="site-header">
   <div class="container header-inner">
     <a class="brand" href="/">
-      <img src="/img/badge.svg" alt="" width="36" height="36">
-      <span class="brand-name">LSPD</span>
+      <img src="/img/logo-lspd.webp" alt="" width="48" height="48">
+      <span><span class="brand-name">LSPD</span><span class="brand-sub">Los Santos Police Department</span></span>
     </a>
-    <span class="status mono"><span class="status-dot">●</span> SYSTÈME EN LIGNE</span>
     <input type="checkbox" id="menu-toggle" class="menu-toggle">
-    <label for="menu-toggle" class="menu-button mono">Menu</label>
+    <label for="menu-toggle" class="menu-button">Menu</label>
     <nav class="nav" aria-label="Navigation principale">
       <a href="/">Accueil</a>
+      <a href="/actualites">Actualités</a>
       <% if (locals.user) { %>
         <a href="/agent">Espace agent</a>
         <% if (can("admin.access")) { %><a href="/admin">Administration</a><% } %>

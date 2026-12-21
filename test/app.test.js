@@ -14,8 +14,19 @@ test('GET / renvoie 200 avec les en-têtes de sécurité', async () => {
   assert.equal(res.headers['x-content-type-options'], 'nosniff');
   assert.equal(res.headers['x-powered-by'], undefined);
   assert.match(res.headers['strict-transport-security'], /max-age=/);
-  assert.match(res.text, /Aucune annonce/);
-  assert.match(res.text, /SYSTÈME EN LIGNE/);
+  assert.match(res.text, /class="news-box"/);
+  assert.match(res.text, /Aucune actualité pour le moment/);
+  assert.match(res.text, /Protéger et servir Los Santos/);
+});
+
+test('la police du site est servie localement (aucune ressource externe)', async () => {
+  const { app } = makeApp();
+  const font = await request(app).get('/fonts/archivo-variable.woff2');
+  assert.equal(font.status, 200);
+  assert.equal(font.headers['content-type'], 'font/woff2');
+  const css = await request(app).get('/css/app.css');
+  assert.match(css.text, /url\("\/fonts\/archivo-variable\.woff2"\)/);
+  assert.doesNotMatch(css.text, /https?:\/\//);
 });
 
 test('les vues ne contiennent ni script inline ni style inline', async () => {
@@ -29,7 +40,7 @@ test('les vues ne contiennent ni script inline ni style inline', async () => {
 test('les fichiers statiques sont servis', async () => {
   const { app } = makeApp();
   assert.equal((await request(app).get('/css/app.css')).status, 200);
-  assert.equal((await request(app).get('/img/badge.svg')).status, 200);
+  assert.equal((await request(app).get('/img/logo-lspd.webp')).status, 200);
 });
 
 test('route inconnue → 404 page française', async () => {

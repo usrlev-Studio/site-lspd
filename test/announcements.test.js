@@ -32,17 +32,38 @@ async function postMultipart(agent, from, path, fields, image) {
   return req;
 }
 
-test('visiteur : l\'accueil montre les annonces publiques, pas les internes', async () => {
+test('visiteur : /actualites montre les annonces publiques, pas les internes', async () => {
   const { app, db } = makeApp();
   const u = await createTestUser(db);
   seedAnn(db, u.id, { title: 'PUBLIC-UN' });
   seedAnn(db, u.id, { title: 'INTERNE-UN', visibility: 'agents' });
-  const res = await request(app).get('/');
+  const res = await request(app).get('/actualites');
   assert.equal(res.status, 200);
   assert.match(res.text, /PUBLIC-UN/);
   assert.doesNotMatch(res.text, /INTERNE-UN/);
   assert.match(res.text, /Agent Test\d+/);
   assert.match(res.text, /Cadet/);
+});
+
+test('accueil : l\'encart Actualités montre les 5 dernières annonces publiques, jamais les internes', async () => {
+  const { app, db } = makeApp();
+  const u = await createTestUser(db);
+  const ids = [1, 2, 3, 4, 5, 6].map((i) => seedAnn(db, u.id, { title: `NEWS-${i}` }));
+  seedAnn(db, u.id, { title: 'INTERNE-NEWS', visibility: 'agents' });
+  const { text } = await request(app).get('/');
+  assert.deepEqual([...text.matchAll(/NEWS-\d/g)].map((m) => m[0]), ['NEWS-6', 'NEWS-5', 'NEWS-4', 'NEWS-3', 'NEWS-2']);
+  assert.match(text, new RegExp(`href="/annonces/${ids[5]}"`));
+  assert.doesNotMatch(text, /INTERNE-NEWS|Aucune actualité/);
+  assert.match(text, /<script src="\/js\/news-ticker\.js" defer><\/script>/);
+});
+
+test('accueil : pas de script de rotation avec une seule actualité', async () => {
+  const { app, db } = makeApp();
+  seedAnn(db, (await createTestUser(db)).id, { title: 'SEULE' });
+  const { text } = await request(app).get('/');
+  assert.match(text, /SEULE/);
+  assert.doesNotMatch(text, /news-ticker/);
+  assert.equal((await request(app).get('/js/news-ticker.js')).status, 200);
 });
 
 test('/annonces/:id : interne → 404 anonyme (identique à inconnu), visible connecté', async () => {
@@ -76,18 +97,18 @@ test('?page invalide → page 1 ; 10 par page ; liens Précédent/Suivant', asyn
   const { app, db } = makeApp();
   const u = await createTestUser(db);
   for (let i = 1; i <= 12; i += 1) seedAnn(db, u.id, { title: `ANN-${String(i).padStart(2, '0')}` });
-  const first = await request(app).get('/');
+  const first = await request(app).get('/actualites');
   assert.equal([...first.text.matchAll(/ANN-\d\d/g)].length >= 10, true);
   assert.match(first.text, /ANN-12/);
   assert.doesNotMatch(first.text, /ANN-01/);
   assert.match(first.text, /Suivant/);
   assert.doesNotMatch(first.text, /Précédent/);
   for (const q of ['-1', 'abc', '0', '1.5', '99999999999999']) {
-    const res = await request(app).get('/').query({ page: q });
+    const res = await request(app).get('/actualites').query({ page: q });
     assert.equal(res.status, 200, q);
     assert.match(res.text, /ANN-12/, q);
   }
-  const second = await request(app).get('/?page=2');
+  const second = await request(app).get('/actualites?page=2');
   assert.match(second.text, /ANN-01/);
   assert.doesNotMatch(second.text, /ANN-12/);
   assert.match(second.text, /Précédent/);
@@ -135,7 +156,7 @@ test('gestionnaire crée une annonce : Markdown rendu et nettoyé, audit_log', a
   assert.equal(res.headers.location, '/admin/annonces');
   const row = db.prepare('SELECT * FROM announcements').get();
   assert.equal(row.author_id, user.id);
-  const home = await request(app).get('/');
+  const home = await request(app).get('/actualites');
   assert.match(home.text, /<strong>monde<\/strong>/);
   assert.doesNotMatch(home.text, /<script>alert/);
   assert.doesNotMatch(home.text, /javascript:/);

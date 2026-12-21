@@ -4,17 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><%= title %> · LSPD</title>
-  <link rel="icon" href="/img/badge.svg" type="image/svg+xml">
+  <link rel="icon" href="/img/logo-lspd.webp" type="image/webp">
+  <link rel="preload" href="/fonts/archivo-variable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/app.css">
 </head>
 <body>
   <%- include('partials/header') %>
-  <main class="container">
+  <main class="<%= locals.banner ? 'home' : 'container' %>">
 <% if (locals.flash) { %>    <p class="flash flash-<%= flash.type %>" role="<%= flash.type === 'error' ? 'alert' : 'status' %>"><%= flash.text %></p>
 <% } %><%- body %>
   </main>
   <footer class="site-footer">
-    <div class="container">Los Santos Police Department · Site fictif de jeu de rôle</div>
+    <div class="container">Los Santos Police Department, site fictif de jeu de rôle.</div>
   </footer>
 </body>
 </html>
