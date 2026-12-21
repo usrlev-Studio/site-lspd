@@ -15,6 +15,9 @@ import { publicRoutes } from './routes/public.js';
 import { adminRoutes } from './routes/admin/index.js';
 import { renderMarkdown } from './content/markdown.js';
 import { multipartImage } from './content/images.js';
+import { assetUrl } from './assets.js';
+
+const PUBLIC_DIR = fileURLToPath(new URL('../public', import.meta.url));
 
 const CSP = {
   'default-src': ["'self'"],
@@ -57,6 +60,7 @@ export function createApp({ db, config, routes }) {
   app.locals.db = db;
   app.locals.config = config;
   app.locals.renderMarkdown = renderMarkdown;
+  app.locals.asset = assetUrl(PUBLIC_DIR);
   app.locals.formatDate = (ms) => new Date(ms).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' });
   app.locals.formatDateTime = (ms) => new Date(ms).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' });
   app.set('env', config.nodeEnv);
@@ -74,7 +78,7 @@ export function createApp({ db, config, routes }) {
   }));
   app.use(pageRenderer);
   app.use(express.urlencoded({ extended: false, limit: '200kb' }));
-  app.use(express.static(fileURLToPath(new URL('../public', import.meta.url))));
+  app.use(express.static(PUBLIC_DIR));
 
   app.use(sessionMiddleware({ db, config }));
   app.use(exposePermissions);

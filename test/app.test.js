@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { makeApp } from './helpers.js';
 
 test('GET / renvoie 200 avec les en-têtes de sécurité', async () => {
@@ -17,6 +19,18 @@ test('GET / renvoie 200 avec les en-têtes de sécurité', async () => {
   assert.match(res.text, /class="news-box"/);
   assert.match(res.text, /Aucune actualité pour le moment/);
   assert.match(res.text, /Protéger et servir Los Santos/);
+});
+
+test('CSS versionné par empreinte : l\'URL change avec le contenu, le fichier reste servi', async () => {
+  const { app } = makeApp();
+  const { text } = await request(app).get('/');
+  const href = text.match(/href="(\/css\/app\.css\?v=[0-9a-f]{10})"/)?.[1];
+  assert.ok(href, 'lien CSS versionné absent');
+  const css = await request(app).get(href);
+  assert.equal(css.status, 200);
+  assert.match(css.headers['content-type'], /text\/css/);
+  const expected = createHash('sha256').update(readFileSync(new URL('../public/css/app.css', import.meta.url))).digest('hex').slice(0, 10);
+  assert.equal(href, `/css/app.css?v=${expected}`);
 });
 
 test('la police du site est servie localement (aucune ressource externe)', async () => {

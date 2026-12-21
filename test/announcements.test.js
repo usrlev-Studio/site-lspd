@@ -54,7 +54,7 @@ test('accueil : l\'encart Actualités montre les 5 dernières annonces publiques
   assert.deepEqual([...text.matchAll(/NEWS-\d/g)].map((m) => m[0]), ['NEWS-6', 'NEWS-5', 'NEWS-4', 'NEWS-3', 'NEWS-2']);
   assert.match(text, new RegExp(`href="/annonces/${ids[5]}"`));
   assert.doesNotMatch(text, /INTERNE-NEWS|Aucune actualité/);
-  assert.match(text, /<script src="\/js\/news-ticker\.js" defer><\/script>/);
+  assert.match(text, /<script src="\/js\/news-ticker\.js\?v=[0-9a-f]{10}" defer><\/script>/);
 });
 
 test('accueil : pas de script de rotation avec une seule actualité', async () => {
