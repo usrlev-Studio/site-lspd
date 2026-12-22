@@ -31,6 +31,12 @@ test('CSS versionné par empreinte : l\'URL change avec le contenu, le fichier r
   assert.match(css.headers['content-type'], /text\/css/);
   const expected = createHash('sha256').update(readFileSync(new URL('../public/css/app.css', import.meta.url))).digest('hex').slice(0, 10);
   assert.equal(href, `/css/app.css?v=${expected}`);
+  // URL versionnée : contenu figé, mise en cache longue. Sans version : revalidation à chaque fois.
+  assert.equal(css.headers['cache-control'], 'public, max-age=31536000, immutable');
+  const plain = await request(app).get('/css/app.css');
+  assert.equal(plain.headers['cache-control'], 'public, max-age=0');
+  const img = await request(app).get('/img/logo-lspd.webp');
+  assert.equal(img.headers['cache-control'], 'public, max-age=0');
 });
 
 test('la police du site est servie localement (aucune ressource externe)', async () => {

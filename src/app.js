@@ -79,7 +79,11 @@ export function createApp({ db, config, routes }) {
   }));
   app.use(pageRenderer);
   app.use(express.urlencoded({ extended: false, limit: '200kb' }));
-  app.use(express.static(PUBLIC_DIR));
+  // Les URL versionnées par asset() (`?v=<empreinte>`) changent avec le contenu : cache long et sans revalidation,
+  // pour que la page suivante ait son CSS tout de suite (sinon Chrome annule la transition entre pages).
+  app.use(express.static(PUBLIC_DIR, {
+    setHeaders(res) { if (res.req.query.v) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); },
+  }));
   // Niveau DEFCON du bandeau, présent sur toutes les pages (une lecture SQLite par requête).
   app.use((req, res, next) => { res.locals.defcon = getDefcon(db); next(); });
 

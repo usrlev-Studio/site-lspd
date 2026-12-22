@@ -434,7 +434,21 @@ main.container { flex: 1; padding-top: 2.5rem; padding-bottom: 4rem; }
   .recruit { padding: 3rem 0; }
 }
 
+/* Transition entre les pages (View Transitions, sans JS) : la barre DEFCON et l'en-tête restent fixes,
+   le contenu s'efface puis le nouveau monte en fondu. Navigateurs sans support : navigation normale. */
+@view-transition { navigation: auto; }
+.gov-bar { view-transition-name: gov-bar; }
+.site-header { view-transition-name: site-header; }
+::view-transition-group(gov-bar), ::view-transition-group(site-header) { animation: none; }
+::view-transition-old(gov-bar), ::view-transition-old(site-header) { display: none; }
+::view-transition-new(gov-bar), ::view-transition-new(site-header) { animation: none; }
+::view-transition-old(root) { animation: page-out 0.16s ease-in both; }
+::view-transition-new(root) { animation: page-in 0.3s 0.1s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes page-out { to { opacity: 0; transform: translateY(-6px); } }
+@keyframes page-in { from { opacity: 0; transform: translateY(14px); } }
+
 @media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
   html { scroll-behavior: auto; }
   * { transition: none !important; animation: none !important; }
 }
