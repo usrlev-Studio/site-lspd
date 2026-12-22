@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { announcementPage, findAnnouncement, latestPublicAnnouncements } from '../models/announcements.js';
+import { announcementPage, findAnnouncement, latestAnnouncements } from '../models/announcements.js';
 
 const ID = /^[1-9][0-9]{0,9}$/;
 const HOME_NEWS_COUNT = 5;
@@ -7,8 +7,8 @@ const HOME_NEWS_COUNT = 5;
 export function publicRoutes() {
   const router = Router();
   router.get('/', (req, res) => {
-    const news = latestPublicAnnouncements(req.app.locals.db, HOME_NEWS_COUNT);
-    res.page('public/home', { title: 'Accueil', banner: true, news });
+    const news = latestAnnouncements(req.app.locals.db, 'public', HOME_NEWS_COUNT);
+    res.page('public/home', { title: 'Accueil', wide: true, news });
   });
   router.get('/actualites', (req, res) => {
     const pager = announcementPage(req.app.locals.db, 'public', req.query.page);

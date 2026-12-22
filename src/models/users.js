@@ -8,7 +8,7 @@ export const findUserById = (db, id) => db.prepare('SELECT * FROM users WHERE id
 export function loadSessionUser(db, id) {
   const row = db.prepare(`SELECT u.id, u.email, u.first_name, u.last_name, u.badge, u.rank_id, r.name AS rank_name,
       r.position AS rank_position, r.permissions AS rank_permissions, u.staff_role, u.must_change_password,
-      u.totp_secret_enc IS NOT NULL AS totp_enabled, u.active
+      u.totp_secret_enc IS NOT NULL AS totp_enabled, u.active, u.photo_upload_id
     FROM users u JOIN ranks r ON r.id = u.rank_id WHERE u.id = ?`).get(id);
   if (!row) return undefined;
   return { ...row, rank_permissions: JSON.parse(row.rank_permissions), must_change_password: !!row.must_change_password,

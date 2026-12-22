@@ -112,3 +112,22 @@ test('page hors limites : 200 avec liste vide', async () => {
   assert.match(res.text, /Aucune entrée/);
   assert.doesNotMatch(res.text, /<tr class="audit-row"/);
 });
+
+test('tableau de bord /admin : chiffres, dernières actions seulement avec audit.view, founder.create masqué', async () => {
+  const { app, db, config } = makeApp();
+  db.prepare("UPDATE ranks SET permissions = '[\"admin.access\"]' WHERE name = 'Lieutenant'").run();
+  const lt = await actor(app, db, config, { rankName: 'Lieutenant' });
+  const plain = await lt.agent.get('/admin');
+  assert.equal(plain.status, 200);
+  assert.match(plain.text, /Agents actifs<\/dt><dd class="mono">1</);
+  assert.doesNotMatch(plain.text, /Dernières actions|href="\/admin\/journal"/);
+
+  const f = await founder(app, db, config);
+  logAudit(db, { actorId: f.user.id, action: 'founder.create', target: 'secret-founder@lspd.test' });
+  const viewer = await chief(app, db, config);
+  const hidden = (await viewer.agent.get('/admin')).text;
+  assert.match(hidden, /Dernières actions/);
+  assert.match(hidden, /Connexion/);
+  assert.doesNotMatch(hidden, /Création de compte|secret-founder/);
+  assert.match((await f.agent.get('/admin')).text, /Création de compte/);
+});

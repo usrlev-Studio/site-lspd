@@ -178,9 +178,9 @@ test('/agent : liens, Administration seulement avec admin.access', async () => {
   const { app, db, config } = makeApp();
   const plain = await (await loginAs(app, await createTestUser(db))).get('/agent');
   for (const h of ['/agent/hierarchie', '/agent/documents', '/agent/annonces', '/compte']) assert.match(plain.text, new RegExp(`href="${h}"`));
-  assert.doesNotMatch(plain.text, /href="\/admin"[^>]*class="card admin-link"|class="card admin-link" href="\/admin"/);
+  assert.doesNotMatch(plain.text, /href="\/admin"/);
   const { agent } = await actor(app, db, config, { staff_role: 'admin' });
-  assert.match((await agent.get('/agent')).text, /class="card admin-link" href="\/admin"/);
+  assert.match((await agent.get('/agent')).text, /class="quick-link agent-tile-admin" href="\/admin"/);
 });
 
 test('bornes de lecture : égalité Sergeant I, staff Admin sur Sécurité Intérieure', async () => {

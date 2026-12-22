@@ -19,6 +19,8 @@ test('GET / renvoie 200 avec les en-têtes de sécurité', async () => {
   assert.match(res.text, /class="news-box"/);
   assert.match(res.text, /Aucune actualité pour le moment/);
   assert.match(res.text, /Protéger et servir Los Santos/);
+  assert.match(res.text, /<h2 id="chief-title">Le mot du Chief<\/h2>/);
+  assert.match(res.text, /<p class="chief-sign"><strong>Harley Ross<\/strong> Chief of Police<\/p>/);
 });
 
 test('CSS versionné par empreinte : l\'URL change avec le contenu, le fichier reste servi', async () => {

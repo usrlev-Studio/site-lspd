@@ -93,6 +93,18 @@ test('agent connecté voit les internes dans /agent/annonces ; anonyme redirigé
   assert.match(res.text, /PUBLIC-TROIS/);
 });
 
+test('/agent : les 4 dernières annonces, internes comprises, avec lien vers chacune', async () => {
+  const { app, db } = makeApp();
+  const u = await createTestUser(db);
+  const ids = [];
+  for (let i = 1; i <= 5; i += 1) ids.push(seedAnn(db, u.id, { title: `ANN-${i}`, visibility: i === 5 ? 'agents' : 'public' }));
+  const res = await (await loginAs(app, u)).get('/agent');
+  assert.equal(res.status, 200);
+  for (const i of [2, 3, 4, 5]) assert.match(res.text, new RegExp(`href="/annonces/${ids[i - 1]}"[\\s\\S]*?ANN-${i}<`));
+  assert.doesNotMatch(res.text, /ANN-1</);
+  assert.match(res.text, /badge-interne/);
+});
+
 test('?page invalide → page 1 ; 10 par page ; liens Précédent/Suivant', async () => {
   const { app, db } = makeApp();
   const u = await createTestUser(db);
@@ -132,7 +144,7 @@ test('admin.access sans announcements.manage → 403 annonces, dashboard sans An
   const dash = await agent.get('/admin');
   assert.equal(dash.status, 200);
   assert.doesNotMatch(dash.text, /\/admin\/annonces/);
-  assert.doesNotMatch(dash.text, /Annonces/);
+  assert.doesNotMatch(dash.text, /<strong>Annonces<\/strong>/);
   for (const p of ['/admin/annonces', '/admin/annonces/nouvelle']) assert.equal((await agent.get(p)).status, 403, p);
   const post = await agent.post('/admin/apercu').set('x-csrf-token', csrfFrom(dash)).type('form').send({ body_md: 'x' });
   assert.equal(post.status, 403);

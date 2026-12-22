@@ -41,28 +41,26 @@
   </div>
 </section>
 
-<section class="container quick-links" aria-label="Accès rapides">
-  <a class="quick-link" href="/actualites">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h13v14H6a2 2 0 0 1-2-2V5Zm13 4h3v8a2 2 0 0 1-2 2M8 9h5M8 13h5M8 16h3"/></svg>
-    <strong>Actualités</strong>
-    <span>Avis à la population, interventions et annonces du service.</span>
-  </a>
-  <a class="quick-link" href="#recrutement">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6l-7-3Zm0 6v6m-3-3h6"/></svg>
-    <strong>Recrutement</strong>
-    <span>Conditions et étapes pour rejoindre nos rangs.</span>
-  </a>
-  <a class="quick-link" href="#contact">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1Z"/></svg>
-    <strong>Urgences et contacts</strong>
-    <span>Numéros utiles et accueil du commissariat.</span>
-  </a>
-  <a class="quick-link" href="<%= locals.user ? '/agent' : '/connexion' %>">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6v-9Zm3 0V8a3 3 0 0 1 6 0v3m-3 4v2"/></svg>
-    <strong>Espace agent</strong>
-    <span>Accès réservé aux membres du LSPD.</span>
-  </a>
-</section>
+<div class="container">
+  <nav class="services" aria-label="Accès rapides">
+    <a class="service" href="/actualites">
+      <strong>Actualités</strong>
+      <span>Avis à la population, interventions et annonces du service.</span>
+    </a>
+    <a class="service" href="#recrutement">
+      <strong>Recrutement</strong>
+      <span>Conditions et étapes pour rejoindre nos rangs.</span>
+    </a>
+    <a class="service service-urgence" href="#contact">
+      <strong>Urgence : 911</strong>
+      <span>Hors urgence : 311. Accueil du commissariat ouvert 24 h/24.</span>
+    </a>
+    <a class="service" href="<%= locals.user ? '/agent' : '/connexion' %>">
+      <strong>Espace agent</strong>
+      <span>Accès réservé aux membres du LSPD.</span>
+    </a>
+  </nav>
+</div>
 
 <section class="container home-section" id="missions" aria-labelledby="missions-title">
   <div class="section-head">
@@ -88,6 +86,20 @@
     <li><strong>Respect</strong> Traiter chaque personne avec dignité.</li>
     <li><strong>Engagement</strong> Servir la population avant tout.</li>
   </ul>
+</section>
+
+<section class="container home-section chief" aria-labelledby="chief-title">
+  <img class="chief-portrait" src="/img/chief-ross.webp" alt="Portrait de Harley Ross, Chief of Police" width="480" height="600" loading="lazy">
+  <div>
+    <div class="section-head">
+      <h2 id="chief-title">Le mot du Chief</h2>
+    </div>
+    <blockquote class="chief-quote">
+      <p>Chaque jour, les femmes et les hommes du LSPD patrouillent dans vos rues, répondent à vos appels et accompagnent les victimes. Notre travail n'a de sens qu'avec la confiance des habitants de Los Santos.</p>
+      <p>Un problème, une information, une question : la porte du commissariat de Mission Row vous est ouverte, de jour comme de nuit.</p>
+    </blockquote>
+    <p class="chief-sign"><strong>Harley Ross</strong> Chief of Police</p>
+  </div>
 </section>
 
 <section class="recruit" id="recrutement" aria-labelledby="recrutement-title">

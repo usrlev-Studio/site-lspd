@@ -48,6 +48,7 @@ test('Founder : connexion, 2FA, création d\'un Sergeant I, annonce publique ave
   await page.getByRole('button', { name: 'Activer' }).click();
   await expect(page.getByRole('heading', { name: 'Double authentification activée' })).toBeVisible();
   await page.getByRole('link', { name: 'Continuer' }).click();
+  await page.getByText('Mon espace', { exact: true }).click();
   await expect(page.getByRole('link', { name: 'Administration' })).toBeVisible();
 
   await page.goto('/admin/comptes/nouveau');
@@ -154,7 +155,9 @@ test.describe('affichage mobile 390×844', () => {
     await login(page, SERGEANT.email, SERGEANT_NEW_PASSWORD);
     await expect(page).toHaveURL(/\/agent$/);
     await page.getByText('Menu', { exact: true }).click();
-    await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link', { name: 'Mon compte' }).click();
+    const nav = page.getByRole('navigation', { name: 'Navigation principale' });
+    await nav.getByText('Mon espace', { exact: true }).click();
+    await nav.getByRole('link', { name: 'Mon compte' }).click();
     await expect(page).toHaveURL(/\/compte$/);
     for (const path of ['/agent', '/agent/hierarchie', '/agent/documents', '/agent/annonces', '/compte']) {
       await page.goto(path);

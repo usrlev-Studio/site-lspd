@@ -14,24 +14,13 @@
         </div>
       </div>
     <% } %>
-    <% if (locals.user) { %>
-      <div class="gov-bar-links">
-        <% if (can("admin.access")) { %><a href="/admin">Administration</a><% } %>
-        <a href="/compte">Mon compte</a>
-        <form class="inline-form" method="post" action="/deconnexion">
-          <input type="hidden" name="_csrf" value="<%= locals.csrfToken %>">
-          <button type="submit" class="link-button">Déconnexion</button>
-        </form>
-      </div>
-    <% } else { %>
-      <a class="gov-bar-emergency" href="/#contact">Urgence : 911</a>
-    <% } %>
+    <a class="gov-bar-emergency" href="/#contact">Urgence : 911</a>
   </div>
 </div>
 <header class="site-header">
   <div class="container header-inner">
     <a class="brand" href="/">
-      <img src="/img/logo-lspd.webp" alt="" width="56" height="56">
+      <img src="/img/logo-lspd.webp" alt="" width="44" height="44">
       <span><span class="brand-name">Los Santos Police Department</span><span class="brand-sub">Protéger et servir</span></span>
     </a>
     <input type="checkbox" id="menu-toggle" class="menu-toggle">
@@ -42,14 +31,19 @@
       <a href="/#recrutement">Recrutement</a>
       <a href="/#contact">Contact</a>
       <% if (locals.user) { %>
-        <%# Sur mobile, les liens du compte (dans la barre du haut sur ordinateur) passent dans le menu. %>
-        <% if (can("admin.access")) { %><a class="nav-account" href="/admin">Administration</a><% } %>
-        <a class="nav-account" href="/compte">Mon compte</a>
-        <form class="inline-form nav-account" method="post" action="/deconnexion">
-          <input type="hidden" name="_csrf" value="<%= locals.csrfToken %>">
-          <button type="submit" class="link-button">Déconnexion</button>
-        </form>
-        <a class="nav-cta" href="/agent">Espace agent</a>
+        <%# Menu déroulant du compte (sans JS). Sur mobile, ses liens s'affichent directement dans le menu. %>
+        <details class="nav-menu">
+          <summary class="nav-cta">Mon espace</summary>
+          <div class="nav-menu-list">
+            <a href="/agent">Espace agent</a>
+            <% if (can("admin.access")) { %><a href="/admin">Administration</a><% } %>
+            <a href="/compte">Mon compte</a>
+            <form class="inline-form" method="post" action="/deconnexion">
+              <input type="hidden" name="_csrf" value="<%= locals.csrfToken %>">
+              <button type="submit" class="link-button">Déconnexion</button>
+            </form>
+          </div>
+        </details>
       <% } else { %>
         <a class="nav-cta" href="/connexion">Connexion</a>
       <% } %>

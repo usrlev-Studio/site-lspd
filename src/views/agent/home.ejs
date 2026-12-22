@@ -1,13 +1,83 @@
-<h1>Espace agent</h1>
-<p class="lead">Bonjour, <%= user.first_name %> <%= user.last_name %>.</p>
-<p class="agent-id"><span>Grade <strong><%= user.rank_name %></strong></span><span>Matricule <strong class="mono"><%= user.badge %></strong></span></p>
+<section class="agent-hero">
+  <div class="container agent-hero-inner">
+    <div class="agent-hello">
+      <h1>Bonjour, <%= user.first_name %></h1>
+      <p class="agent-alert">
+        <span class="defcon-badge defcon-<%= defcon.level %>">DEFCON <%= defcon.level %></span>
+        <span><%= defcon.label %><% if (defcon.message) { %> : <%= defcon.message %><% } %></span>
+      </p>
+    </div>
+    <div class="agent-card">
+      <p class="agent-card-head"><img src="/img/logo-lspd.webp" alt="" width="26" height="26">Los Santos Police Department</p>
+      <div class="agent-card-body">
+        <% if (user.photo_upload_id) { %>
+          <img class="avatar agent-card-photo" src="/media/<%= user.photo_upload_id %>" alt="" width="76" height="76">
+        <% } else { %>
+          <span class="avatar avatar-empty agent-card-photo" aria-hidden="true"><%= user.first_name.charAt(0) %><%= user.last_name.charAt(0) %></span>
+        <% } %>
+        <div>
+          <p class="agent-card-name"><%= user.first_name %> <%= user.last_name %></p>
+          <dl class="agent-card-facts">
+            <div><dt>Grade</dt><dd><%= user.rank_name %></dd></div>
+            <div><dt>Matricule</dt><dd class="mono"><%= user.badge %></dd></div>
+          </dl>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
 
-<nav class="admin-nav" aria-label="Espace agent">
-  <a class="card admin-link" href="/agent/hierarchie"><strong>Hiérarchie</strong><span class="muted">Organigramme du département</span></a>
-  <a class="card admin-link" href="/agent/documents"><strong>Documents</strong><span class="muted">Droits Miranda, codes radio…</span></a>
-  <a class="card admin-link" href="/agent/annonces"><strong>Annonces internes</strong><span class="muted">Annonces publiques et internes</span></a>
-  <a class="card admin-link" href="/compte"><strong>Mon compte</strong><span class="muted">Mot de passe et 2FA</span></a>
-  <% if (can('admin.access')) { %>
-    <a class="card admin-link" href="/admin"><strong>Administration</strong><span class="muted">Panel de gestion</span></a>
-  <% } %>
-</nav>
+<div class="container agent-body">
+  <nav class="agent-tiles" aria-label="Espace agent">
+    <a class="quick-link" href="/agent/hierarchie">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v5H9V3Zm-5 13h6v5H4v-5Zm10 0h6v5h-6v-5ZM12 8v4M7 16v-4h10v4"/></svg>
+      <strong>Hiérarchie</strong>
+      <span>Les agents du département, grade par grade.</span>
+    </a>
+    <a class="quick-link" href="/agent/documents">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6V3Zm8 0v4h4M9 12h6M9 16h6"/></svg>
+      <strong>Documents</strong>
+      <span>Procédures, droits Miranda, codes radio.</span>
+    </a>
+    <a class="quick-link" href="/agent/annonces">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l6 4V6L7 10H4Zm13-1a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12"/></svg>
+      <strong>Annonces</strong>
+      <span>Annonces internes et publiques du service.</span>
+    </a>
+    <a class="quick-link" href="/compte">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9a7 7 0 0 1 14 0"/></svg>
+      <strong>Mon compte</strong>
+      <span>Mot de passe et double authentification.</span>
+    </a>
+    <% if (can('admin.access')) { %>
+      <a class="quick-link agent-tile-admin" href="/admin">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6l-7-3Zm-3 9 2 2 4-4"/></svg>
+        <strong>Administration</strong>
+        <span>Gestion des agents, des grades, des annonces et du site.</span>
+      </a>
+    <% } %>
+  </nav>
+
+  <section class="agent-panel" aria-labelledby="agent-news-heading">
+    <h2 id="agent-news-heading">Dernières annonces</h2>
+    <% if (!news.length) { %>
+      <p class="muted">Aucune annonce pour le moment.</p>
+    <% } else { %>
+      <ul class="panel-list">
+        <% news.forEach((item) => { %>
+          <li>
+            <a href="/annonces/<%= item.id %>">
+              <span class="panel-meta">
+                <span class="badge mono badge-<%= item.kind %>"><%= item.kind %></span>
+                <% if (item.visibility === 'agents') { %><span class="badge mono badge-interne">interne</span><% } %>
+                <span class="mono"><%= formatDate(item.created_at) %></span>
+              </span>
+              <span class="panel-title"><%= item.title %></span>
+            </a>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+    <a class="panel-all" href="/agent/annonces">Toutes les annonces</a>
+  </section>
+</div>

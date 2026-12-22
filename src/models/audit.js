@@ -6,17 +6,24 @@ export function logAudit(db, { actorId, action, target = null, details = null, i
 const PER_PAGE = 50;
 
 // `founder.create` (création du Founder par script) n'est listé que pour le Founder lui-même.
-// `?page` : entier ≥ 1 (borné), sinon 1 ; une ligne de plus est lue pour savoir s'il existe une page suivante.
-export function auditPage(db, rawPage, { includeFounderCreate }) {
-  const page = typeof rawPage === 'string' && /^[1-9][0-9]{0,6}$/.test(rawPage) ? Number(rawPage) : 1;
-  const rows = db.prepare(`SELECT a.id, a.action, a.target, a.ip, a.created_at,
+function listAudit(db, { includeFounderCreate, limit, offset }) {
+  return db.prepare(`SELECT a.id, a.action, a.target, a.ip, a.created_at,
       u.first_name AS actor_first_name, u.last_name AS actor_last_name
     FROM audit_log a LEFT JOIN users u ON u.id = a.actor_id
     WHERE (? = 1 OR a.action <> 'founder.create')
     ORDER BY a.created_at DESC, a.id DESC LIMIT ? OFFSET ?`)
-    .all(includeFounderCreate ? 1 : 0, PER_PAGE + 1, (page - 1) * PER_PAGE);
+    .all(includeFounderCreate ? 1 : 0, limit, offset);
+}
+
+// `?page` : entier ≥ 1 (borné), sinon 1 ; une ligne de plus est lue pour savoir s'il existe une page suivante.
+export function auditPage(db, rawPage, { includeFounderCreate }) {
+  const page = typeof rawPage === 'string' && /^[1-9][0-9]{0,6}$/.test(rawPage) ? Number(rawPage) : 1;
+  const rows = listAudit(db, { includeFounderCreate, limit: PER_PAGE + 1, offset: (page - 1) * PER_PAGE });
   return { items: rows.slice(0, PER_PAGE), page, hasPrev: page > 1, hasNext: rows.length > PER_PAGE };
 }
+
+// Les dernières entrées, pour le tableau de bord de l'administration.
+export const latestAudit = (db, count, { includeFounderCreate }) => listAudit(db, { includeFounderCreate, limit: count, offset: 0 });
 
 const ACTION_LABELS = {
   'auth.login': 'Connexion',

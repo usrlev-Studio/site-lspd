@@ -17,8 +17,8 @@ export function announcementPage(db, visibility, rawPage) {
   return { items: rows.slice(0, PER_PAGE), page, hasPrev: page > 1, hasNext: rows.length > PER_PAGE };
 }
 
-// Les dernières annonces publiques, pour l'encart Actualités de l'accueil.
-export const latestPublicAnnouncements = (db, count) => listAnnouncements(db, { visibility: 'public', limit: count, offset: 0 });
+// Les dernières annonces : publiques pour l'encart Actualités de l'accueil, toutes pour l'espace agent.
+export const latestAnnouncements = (db, visibility, count) => listAnnouncements(db, { visibility, limit: count, offset: 0 });
 
 export const findAnnouncement = (db, id) => db.prepare(`${SELECT} WHERE a.id = ?`).get(id);
 
