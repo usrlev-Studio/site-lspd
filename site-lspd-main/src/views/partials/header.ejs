@@ -1,0 +1,53 @@
+<div class="gov-bar">
+  <div class="container gov-bar-inner">
+    <% if (locals.defcon) { %>
+      <%
+        const d = locals.defcon;
+        const text = `DEFCON ${d.level} · ${d.label}${d.message ? ` · ${d.message}` : ''}`;
+        // Assez de répétitions pour que chaque moitié de la piste dépasse la largeur de la barre (défilement sans trou).
+        const reps = Math.max(2, Math.ceil(1800 / (text.length * 7)));
+      %>
+      <div class="defcon defcon-<%= d.level %>">
+        <p class="visually-hidden">Niveau d'alerte : <%= text %></p>
+        <div class="defcon-track" aria-hidden="true">
+          <% for (let half = 0; half < 2; half += 1) { %><span class="defcon-run"><% for (let i = 0; i < reps; i += 1) { %><span class="defcon-item"><span class="defcon-badge defcon-<%= d.level %>">DEFCON <%= d.level %></span><%= d.label %><% if (d.message) { %><span class="defcon-sep"></span><%= d.message %><% } %></span><% } %></span><% } %>
+        </div>
+      </div>
+    <% } %>
+    <a class="gov-bar-emergency" href="/#contact">Urgence : 911</a>
+  </div>
+</div>
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="/">
+      <img src="/img/logo-lspd.webp" alt="" width="44" height="44">
+      <span><span class="brand-name">Los Santos Police Department</span><span class="brand-sub">Protéger et servir</span></span>
+    </a>
+    <input type="checkbox" id="menu-toggle" class="menu-toggle">
+    <label for="menu-toggle" class="menu-button">Menu</label>
+    <nav class="nav" aria-label="Navigation principale">
+      <a href="/">Accueil</a>
+      <a href="/actualites">Actualités</a>
+      <a href="/#recrutement">Recrutement</a>
+      <a href="/#contact">Contact</a>
+      <% if (locals.user) { %>
+        <%# Menu déroulant du compte (sans JS). Sur mobile, ses liens s'affichent directement dans le menu. %>
+        <details class="nav-menu">
+          <summary class="nav-cta">Mon espace</summary>
+          <div class="nav-menu-list">
+            <a href="/agent">Espace agent</a>
+            <a href="/agent/absences">Absences</a>
+            <% if (can("admin.access")) { %><a href="/admin">Administration</a><% } %>
+            <a href="/compte">Mon compte</a>
+            <form class="inline-form" method="post" action="/deconnexion">
+              <input type="hidden" name="_csrf" value="<%= locals.csrfToken %>">
+              <button type="submit" class="link-button">Déconnexion</button>
+            </form>
+          </div>
+        </details>
+      <% } else { %>
+        <a class="nav-cta" href="/connexion">Connexion</a>
+      <% } %>
+    </nav>
+  </div>
+</header>

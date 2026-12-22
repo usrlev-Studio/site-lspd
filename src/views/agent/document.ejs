@@ -1,0 +1,6 @@
+<p><a href="/agent/documents">« Documents</a></p>
+<article class="card">
+  <h1><%= doc.title %></h1>
+  <p class="mono muted">Mis à jour le <%= formatDate(doc.updated_at) %></p>
+  <div class="markdown"><%- renderMarkdown(doc.body_md) %></div>
+</article>

@@ -1,0 +1,26 @@
+<section class="card form-card wide">
+  <h1>Niveau DEFCON</h1>
+  <p><a href="/admin">« Administration</a></p>
+  <p class="muted">
+    Actuellement : <strong>DEFCON <%= current.level %> · <%= current.label %></strong><% if (current.updated_at) { %>,
+    depuis le <%= formatDateTime(current.updated_at) %><% if (current.by_last_name) { %> par <%= current.by_first_name %> <%= current.by_last_name %><% } %><% } %>.
+  </p>
+  <form method="post" action="/admin/defcon">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <fieldset class="permissions defcon-levels">
+      <legend>Niveau (1 = alerte maximale)</legend>
+      <% [5, 4, 3, 2, 1].forEach((n) => { %>
+        <label class="check"><input type="radio" name="level" value="<%= n %>" required<%= values.level === String(n) ? ' checked' : '' %>>
+          <span class="defcon-badge defcon-<%= n %>">DEFCON <%= n %></span> <%= labels[n] %></label>
+      <% }) %>
+    </fieldset>
+    <% if (errors.level) { %><p class="form-error" role="alert"><%= errors.level %></p><% } %>
+
+    <label for="message">Message affiché avec le niveau (facultatif, <%= messageMax %> caractères maximum)</label>
+    <input id="message" name="message" type="text" maxlength="<%= messageMax %>" value="<%= values.message %>"
+      placeholder="Ex. : gilet pare-balles obligatoire, patrouilles en binôme">
+    <% if (errors.message) { %><p class="form-error" role="alert"><%= errors.message %></p><% } %>
+
+    <button type="submit" class="button">Appliquer ce niveau</button>
+  </form>
+</section>

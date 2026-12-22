@@ -1,0 +1,67 @@
+<h1>Absences</h1>
+<p><a href="/agent">« Espace agent</a></p>
+<%- include('../partials/absence-tabs', { tab: 'planning' }) %>
+
+<section class="card absence-planning" aria-labelledby="planning-heading">
+  <div class="planning-head">
+    <h2 id="planning-heading">Planning de <%= monthName %></h2>
+    <p class="planning-nav planning-only">
+      <a href="/agent/absences/planning?mois=<%= prevMonth %>">« Mois précédent</a>
+      <a href="/agent/absences/planning?mois=<%= nextMonth %>">Mois suivant »</a>
+    </p>
+  </div>
+  <% if (!planning.agents.length) { %>
+    <p class="muted planning-only">Aucune absence validée ce mois-ci.</p>
+  <% } else { %>
+    <table class="planning">
+      <caption class="visually-hidden">Absences validées de <%= monthName %></caption>
+      <thead>
+        <tr>
+          <th scope="col" class="planning-agent">Agent</th>
+          <% planning.days.forEach((d) => { %>
+            <th scope="col" class="<%= d.weekend ? 'is-weekend ' : '' %><%= d.today ? 'is-today' : '' %>"<%- d.today ? ' aria-current="date"' : '' %>><%= d.day %></th>
+          <% }) %>
+        </tr>
+      </thead>
+      <tbody>
+        <% planning.agents.forEach((agent) => { %>
+          <tr>
+            <th scope="row" class="planning-agent"><%= agent.first_name %> <%= agent.last_name %><span class="muted"><%= agent.rank_name %></span></th>
+            <% agent.cells.forEach((c) => { %>
+              <% if (c.bar) { %>
+                <td colspan="<%= c.span %>" class="planning-bar"><span class="visually-hidden"><%= c.label %></span></td>
+              <% } else { %>
+                <td class="<%= c.weekend ? 'is-weekend ' : '' %><%= c.today ? 'is-today' : '' %>"></td>
+              <% } %>
+            <% }) %>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  <% } %>
+
+  <div class="planning-list">
+    <h3>Absents aujourd'hui</h3>
+    <% if (!absentToday.length) { %>
+      <p class="muted">Personne n'est absent aujourd'hui.</p>
+    <% } else { %>
+      <ul class="panel-list">
+        <% absentToday.forEach((a) => { %>
+          <li><span class="panel-title"><%= a.first_name %> <%= a.last_name %> <span class="muted">· <%= a.rank_name %></span></span>
+            <span class="muted">jusqu'au <%= formatDay(a.end_date) %></span></li>
+        <% }) %>
+      </ul>
+    <% } %>
+    <h3>À venir (30 prochains jours)</h3>
+    <% if (!upcoming.length) { %>
+      <p class="muted">Aucune absence à venir.</p>
+    <% } else { %>
+      <ul class="panel-list">
+        <% upcoming.forEach((a) => { %>
+          <li><span class="panel-title"><%= a.first_name %> <%= a.last_name %> <span class="muted">· <%= a.rank_name %></span></span>
+            <span class="muted">du <%= formatDay(a.start_date) %> au <%= formatDay(a.end_date) %></span></li>
+        <% }) %>
+      </ul>
+    <% } %>
+  </div>
+</section>

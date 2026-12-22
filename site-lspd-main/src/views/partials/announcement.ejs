@@ -1,0 +1,11 @@
+<article class="card announcement">
+  <header class="announcement-head">
+    <span class="badge mono badge-<%= announcement.kind %>"><%= announcement.kind %></span>
+    <span class="mono muted"><%= formatDate(announcement.created_at) %></span>
+    <% if (announcement.visibility === 'agents') { %><span class="badge mono badge-interne">interne</span><% } %>
+  </header>
+  <h2 class="announcement-title"><a href="/annonces/<%= announcement.id %>"><%= announcement.title %></a></h2>
+  <p class="muted announcement-author">Par <%= announcement.author_first_name %> <%= announcement.author_last_name %> · <%= announcement.author_rank_name %></p>
+  <% if (announcement.image_upload_id) { %><img class="announcement-image" src="/media/<%= announcement.image_upload_id %>" alt=""><% } %>
+  <div class="markdown"><%- renderMarkdown(announcement.body_md) %></div>
+</article>

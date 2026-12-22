@@ -1,0 +1,29 @@
+<h1>Mon compte</h1>
+<% if (locals.error) { %><p class="form-error" role="alert"><%= error %></p><% } %>
+<section class="card">
+  <dl class="detail-list">
+    <dt class="mono">Nom</dt><dd><%= user.first_name %> <%= user.last_name %></dd>
+    <dt class="mono">Matricule</dt><dd class="mono"><%= user.badge %></dd>
+    <dt class="mono">Grade</dt><dd><%= user.rank_name %></dd>
+    <dt class="mono">Email</dt><dd><%= user.email %></dd>
+  </dl>
+</section>
+<section class="card">
+  <h2 class="section-title">Mot de passe</h2>
+  <a href="/compte/mot-de-passe">Changer le mot de passe</a>
+</section>
+<section class="card">
+  <h2 class="section-title">Double authentification</h2>
+  <% if (user.totp_enabled) { %>
+    <p>Activée.</p>
+    <form method="post" action="/compte/2fa/desactiver" class="form-card">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <label for="password">Mot de passe actuel</label>
+      <input id="password" name="password" type="password" maxlength="128" autocomplete="current-password" required>
+      <button type="submit" class="button">Désactiver</button>
+    </form>
+  <% } else { %>
+    <p>Désactivée.</p>
+    <a href="/compte/2fa/activer">Activer la double authentification</a>
+  <% } %>
+</section>
