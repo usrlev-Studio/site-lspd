@@ -105,7 +105,7 @@ test('requêtes mal formées (URI, charset, encodage, trop de champs) → 4xx pr
     const res = await send();
     assert.equal(res.status, status);
     assert.match(res.text, text);
-    assert.doesNotMatch(res.text, /Error|at /);
+    assert.doesNotMatch(res.text, /Error|^\s+at \S/m); // ni message ni ligne de pile («   at fn (...) »)
   }
   // Les deux 415 (charset, encodage) sont journalisés en une ligne chacun, sans pile ; 400 et 413 ne le sont pas.
   assert.equal(log.mock.callCount(), 2);
