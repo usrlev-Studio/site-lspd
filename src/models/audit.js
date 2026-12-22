@@ -51,6 +51,10 @@ const ACTION_LABELS = {
   'rank.move': 'Déplacement de grade',
   'rank.delete': 'Suppression de grade',
   'defcon.update': 'Changement du niveau DEFCON',
+  'absence.approve': 'Validation d\'absence',
+  'absence.refuse': 'Refus d\'absence',
+  'absence.update': 'Modification d\'absence',
+  'absence.delete': 'Suppression d\'absence',
   'founder.create': 'Création de compte',
 };
 

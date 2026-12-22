@@ -99,12 +99,15 @@ const DEFAULT_DOCUMENTS = [
   { title: 'Codes radio', body_md: RADIO_CODES },
 ];
 
+// Le haut de la hiérarchie a tout, sauf la gestion des absences (attribuée explicitement).
+const DEFAULT_TOP_PERMISSIONS = PERMISSIONS.filter((p) => p !== 'absences.manage');
+
 export function seedDefaults(db) {
   const insert = db.prepare('INSERT INTO ranks (name, position, permissions) VALUES (?, ?, ?)');
   db.transaction(() => {
     RANK_NAMES.forEach((name, i) => {
       const position = i + 1;
-      insert.run(name, position, JSON.stringify(position >= 12 ? PERMISSIONS : []));
+      insert.run(name, position, JSON.stringify(position >= 12 ? DEFAULT_TOP_PERMISSIONS : []));
     });
     DEFAULT_DOCUMENTS.forEach((doc, i) =>
       createPage(db, { ...doc, min_rank_id: null, sort_order: i, updatedBy: null }));

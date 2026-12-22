@@ -22,6 +22,14 @@ const MIGRATIONS = [
       if (V1_PERMISSIONS.every((p) => perms.includes(p))) update.run(JSON.stringify([...perms, 'defcon.manage']), rank.id);
     }
   },
+  // Absences : `absences.manage` n'est donné à aucun grade, l'administration l'attribue.
+  (db) => db.exec(`CREATE TABLE absences (id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    start_date TEXT NOT NULL, end_date TEXT NOT NULL, reason TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'refused')),
+    decided_by INTEGER REFERENCES users(id) ON DELETE SET NULL, decided_at INTEGER,
+    created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, CHECK (end_date >= start_date));
+    CREATE INDEX idx_absences_dates ON absences(status, start_date, end_date);`),
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

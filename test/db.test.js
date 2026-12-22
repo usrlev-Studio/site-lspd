@@ -22,6 +22,7 @@ test('seul le haut de la hiérarchie a toutes les permissions', () => {
   for (const r of rows) {
     const perms = JSON.parse(r.permissions);
     assert.equal(perms.length, r.position >= 12 ? 7 : 0);
+    assert.ok(!perms.includes('absences.manage'));
   }
   db.close();
 });

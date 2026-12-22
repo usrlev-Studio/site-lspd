@@ -8,7 +8,7 @@ import { makeApp, createTestUser, loginAs } from './helpers.js';
 
 test('constantes de permissions et niveaux staff', () => {
   assert.deepEqual(PERMISSIONS, ['admin.access', 'announcements.manage', 'pages.manage', 'users.manage',
-    'ranks.manage', 'audit.view', 'defcon.manage']);
+    'ranks.manage', 'audit.view', 'defcon.manage', 'absences.manage']);
   assert.deepEqual(STAFF_LEVEL, { admin: 1_000_000, founder: 2_000_000 });
 });
 

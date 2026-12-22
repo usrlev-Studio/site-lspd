@@ -1,5 +1,5 @@
 export const PERMISSIONS = ['admin.access', 'announcements.manage', 'pages.manage', 'users.manage', 'ranks.manage',
-  'audit.view', 'defcon.manage'];
+  'audit.view', 'defcon.manage', 'absences.manage'];
 
 export const STAFF_LEVEL = { admin: 1_000_000, founder: 2_000_000 };
 
