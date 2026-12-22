@@ -15,10 +15,11 @@
     <fieldset class="permissions">
       <legend>Permissions</legend>
       <% grantable.forEach((p) => { %>
-        <label class="check"><input type="checkbox" name="permissions" value="<%= p %>"<%= values.permissions.includes(p) ? ' checked' : '' %>> <span class="mono"><%= p %></span></label>
+        <label class="check perm-check"><input type="checkbox" name="permissions" value="<%= p %>"<%= values.permissions.includes(p) ? ' checked' : '' %>>
+          <span><%= permissionInfo[p].label %><small class="perm-hint"><%= permissionInfo[p].hint %></small></span></label>
       <% }) %>
     </fieldset>
-    <% if (readOnly.length) { %><p class="muted">Permissions que vous ne détenez pas (conservées) : <span class="mono"><%= readOnly.join(', ') %></span></p><% } %>
+    <% if (readOnly.length) { %><p class="muted">Permissions que vous ne détenez pas (conservées) : <%= readOnly.map((p) => permissionInfo[p].label).join(', ') %></p><% } %>
     <% if (errors.permissions) { %><p class="form-error" role="alert"><%= errors.permissions %></p><% } %>
 
     <button type="submit" class="button">Enregistrer</button>

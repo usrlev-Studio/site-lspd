@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { requirePermission } from '../../authz/middleware.js';
 import { setFlash } from '../../auth/flash.js';
-import { authorityOf, canGrantPermissions, canManageRank, PERMISSIONS, permissionsOf } from '../../authz/permissions.js';
+import { authorityOf, canGrantPermissions, canManageRank, PERMISSION_INFO, PERMISSIONS, permissionsOf } from '../../authz/permissions.js';
 import { logAudit } from '../../models/audit.js';
 import { createRank, deleteRank, findRank, listRanks, moveRank, neighborRank, rankNameTaken, updateRank } from '../../models/ranks.js';
 
@@ -34,7 +34,7 @@ function renderForm(req, res, { values, errors = {}, target = null, action }, st
   const held = permissionsOf(req.user);
   const readOnly = target ? target.permissions.filter((p) => PERMISSIONS.includes(p) && !held.has(p)) : [];
   res.page('admin/ranks/form', { title: target ? 'Modifier le grade' : 'Nouveau grade', values, errors, target, action,
-    grantable: PERMISSIONS.filter((p) => held.has(p)), readOnly,
+    grantable: PERMISSIONS.filter((p) => held.has(p)), readOnly, permissionInfo: PERMISSION_INFO,
     maxPosition: listRanks(req.app.locals.db).length + 1 }, status);
 }
 
@@ -56,7 +56,7 @@ export function rankRoutes() {
     const ranks = all.map((r, i) => ({ ...r, manageable: canManageRank(req.user, r),
       canMoveUp: i < all.length - 1 && canManageRank(req.user, all[i + 1]),
       canMoveDown: i > 0 && canManageRank(req.user, all[i - 1]) })).reverse();
-    res.page('admin/ranks/list', { title: 'Grades', ranks });
+    res.page('admin/ranks/list', { title: 'Grades', ranks, permissionInfo: PERMISSION_INFO });
   });
 
   router.get('/grades/nouveau', (req, res) => renderForm(req, res, {

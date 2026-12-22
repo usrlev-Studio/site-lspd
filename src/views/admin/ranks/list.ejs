@@ -8,7 +8,7 @@
     <div>
       <span class="badge mono">Position <%= r.position %></span>
       <h2 class="announcement-title"><%= r.name %></h2>
-      <span class="mono muted"><%= r.permissions.length ? r.permissions.join(', ') : 'Aucune permission' %></span>
+      <span class="muted"><%= r.permissions.length ? r.permissions.map((p) => permissionInfo[p]?.label ?? p).join(', ') : 'Aucune permission' %></span>
     </div>
     <% if (r.manageable) { %>
       <div class="row-actions">

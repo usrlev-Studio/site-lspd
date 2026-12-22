@@ -5,6 +5,7 @@ import { makeApp, createTestUser, loginAs, csrfFrom, enrollTotp } from './helper
 import { findRank, findRankByName, listRanks } from '../src/models/ranks.js';
 import { createPage, findPage } from '../src/models/pages.js';
 import { findUserById } from '../src/models/users.js';
+import { PERMISSION_INFO, PERMISSIONS } from '../src/authz/permissions.js';
 
 const rid = (db, name) => findRankByName(db, name).id;
 const positions = (db) => listRanks(db).map((r) => r.position);
@@ -284,4 +285,20 @@ test('liste : pas de « Monter » en haut ni de « Descendre » en bas, ni vers 
   const all = (await a.get('/admin/grades')).text;
   assert.equal(has(all, rid(db, 'Sécurité Intérieure'), 'monter'), false);
   assert.equal(has(all, rid(db, 'Chief of Police'), 'monter'), true);
+});
+
+test('permissions affichées en français, avec leur rôle en clair', async () => {
+  const { app, db, config } = makeApp();
+  const { agent } = await admin(app, db, config);
+  const form = (await agent.get('/admin/grades/nouveau')).text;
+  for (const [perm, { label, hint }] of Object.entries(PERMISSION_INFO)) {
+    assert.ok(form.includes(`value="${perm}"`), perm);
+    assert.ok(form.includes(label.replaceAll("'", '&#39;')), label);
+    assert.ok(form.includes(`<small class="perm-hint">${hint.replaceAll("'", '&#39;')}</small>`), perm);
+  }
+  assert.equal(Object.keys(PERMISSION_INFO).sort().join(), [...PERMISSIONS].sort().join());
+  await create(agent, { name: 'Detective', position: '5', permissions: ['admin.access', 'audit.view'] });
+  const list = (await agent.get('/admin/grades')).text;
+  assert.match(list, /Accès à l&#39;administration, Consulter le journal/);
+  assert.doesNotMatch(list, /admin\.access/);
 });

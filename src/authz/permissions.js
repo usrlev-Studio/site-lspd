@@ -1,6 +1,26 @@
 export const PERMISSIONS = ['admin.access', 'announcements.manage', 'pages.manage', 'users.manage', 'ranks.manage',
   'audit.view', 'defcon.manage', 'absences.manage'];
 
+// Nom affiché et rôle exact de chaque permission (formulaire et liste des grades).
+export const PERMISSION_INFO = {
+  'admin.access': { label: "Accès à l'administration",
+    hint: "Ouvre le menu Administration, indispensable aux autres permissions de gestion (seul le planning des absences s'en passe). La double authentification est proposée à la connexion." },
+  'announcements.manage': { label: 'Gérer les annonces',
+    hint: 'Publier des annonces publiques ou internes ; modifier et supprimer les siennes et celles des agents de grade inférieur.' },
+  'pages.manage': { label: 'Gérer les documents',
+    hint: "Créer, modifier et supprimer les documents de l'espace agent (procédures, codes radio…) réservés à son grade ou en dessous." },
+  'users.manage': { label: 'Gérer les comptes',
+    hint: 'Créer des comptes agents ; modifier, désactiver et réinitialiser le mot de passe des agents de grade inférieur.' },
+  'ranks.manage': { label: 'Gérer les grades',
+    hint: 'Créer, renommer, déplacer et supprimer les grades inférieurs au sien, et leur donner les permissions que l\'on possède.' },
+  'audit.view': { label: 'Consulter le journal',
+    hint: "Voir l'historique des actions : connexions, échecs de connexion, changements sur les comptes, grades, annonces, absences…" },
+  'defcon.manage': { label: 'Changer le niveau DEFCON',
+    hint: "Modifier le niveau d'alerte et le message du bandeau affiché en haut de tout le site." },
+  'absences.manage': { label: 'Gérer les absences',
+    hint: 'Voir le planning des absences ; valider, refuser, modifier et supprimer les absences des agents de grade inférieur.' },
+};
+
 export const STAFF_LEVEL = { admin: 1_000_000, founder: 2_000_000 };
 
 export function permissionsOf(user) {
