@@ -1,0 +1,15 @@
+[
+  {
+    "id": "2026-12-23",
+    "date": "2026-12-23",
+    "title": "Le niveau DEFCON arrive sur Discord",
+    "items": [
+      "Le niveau DEFCON du site s'affiche maintenant sur Discord, dans le statut du bot et dans le salon DEFCON. Il se met à jour tout seul.",
+      "Les notes de mise à jour du site seront publiées ici à chaque nouveauté.",
+      "Connexion : saisissez seulement votre identifiant, le « @lspd.gov » est déjà rempli.",
+      "Absences : vos demandes et le planning sont sur deux pages séparées. Le planning est réservé aux gestionnaires des absences.",
+      "Double authentification : l'activation se fait en deux étapes, dans une fenêtre. Si vous choisissez de ne pas l'activer, elle ne vous est plus redemandée à chaque connexion.",
+      "Administration : les permissions des grades sont en français, avec une phrase qui explique ce que chacune permet."
+    ]
+  }
+]

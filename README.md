@@ -143,6 +143,26 @@ chown -R 10001:10001 data && docker compose start lspd && rm -rf "$R"
 
 Ces archives restent sur le VPS : en copier régulièrement une ailleurs (`scp root@<vps>:/var/backups/lspd/… .`).
 
+### Bot Discord (`bot/`)
+
+Second conteneur (`lspd-bot`, mêmes protections, 128 Mo, aucun port). Il lit le niveau DEFCON sur
+`http://lspd:3000/api/defcon` (réseau interne Docker) toutes les minutes. Il l'affiche dans son statut et dans un
+message unique du salon DEFCON, modifié à chaque changement. Il publie aussi dans le salon des notes chaque note de
+`bot/patchnotes.json` pas encore envoyée, au démarrage donc après chaque déploiement (premier démarrage : la plus
+récente seulement). Son état est dans `bot-data/state.json`.
+
+```sh
+mkdir -p bot-data && chown 10001:10001 bot-data && chmod 700 bot-data
+cp bot/.env.example bot/.env && chmod 600 bot/.env   # jeton du bot et identifiants des deux salons
+docker compose up -d --build bot
+docker compose logs -f bot
+```
+
+Sans `bot/.env` complet, le bot s'arrête proprement et le site n'est pas affecté. Côté Discord, il lui faut dans
+les deux salons : voir le salon, envoyer des messages, intégrer des liens. Nouvelle note : ajouter une entrée à
+la fin de `bot/patchnotes.json` (`id` unique, ex. `2026-12-24` ou `2026-12-24-2`), puis déployer.
+Tests du bot : inclus dans `npm test`.
+
 ## Notes de déploiement
 
 - Derrière nginx (HTTPS) : `proxy_set_header Host $host;` (le contrôle CSRF compare l'en-tête `Origin` à

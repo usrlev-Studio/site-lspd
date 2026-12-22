@@ -21,5 +21,10 @@ export function publicRoutes() {
     }
     return res.page('public/announcement', { title: found.title, announcement: found });
   });
+  // Lu par le bot Discord : seulement ce que le bandeau public affiche déjà (pas l'auteur du changement).
+  router.get('/api/defcon', (req, res) => {
+    const { level, label, message, updated_at: updatedAt } = res.locals.defcon;
+    res.set('Cache-Control', 'no-cache').json({ level, label, message, updatedAt });
+  });
   return router;
 }

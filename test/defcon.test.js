@@ -128,3 +128,26 @@ test('migration d\'une base en version 1 : table DEFCON et permission ajoutée a
   assert.throws(() => db.prepare('UPDATE defcon SET level = 6').run(), /CHECK/);
   db.close();
 });
+
+test('GET /api/defcon : niveau public en JSON, sans session ni données personnelles', async () => {
+  const { app, db, config } = makeApp();
+  const initial = await request(app).get('/api/defcon');
+  assert.equal(initial.status, 200);
+  assert.match(initial.headers['content-type'], /application\/json/);
+  assert.equal(initial.headers['cache-control'], 'no-cache');
+  assert.equal(initial.headers['set-cookie'], undefined);
+  assert.deepEqual(initial.body, { level: 5, label: 'Situation normale', message: '', updatedAt: null });
+
+  const chief = await actor(app, db, config, { staff_role: 'founder' });
+  const page = await chief.agent.get('/admin/defcon');
+  await chief.agent.post('/admin/defcon').type('form').send({ _csrf: csrfFrom(page), level: '2', message: 'Gilet obligatoire' });
+  const { body } = await request(app).get('/api/defcon');
+  assert.deepEqual(Object.keys(body).sort(), ['label', 'level', 'message', 'updatedAt']);
+  assert.equal(body.level, 2);
+  assert.equal(body.label, 'Alerte élevée');
+  assert.equal(body.message, 'Gilet obligatoire');
+  assert.ok(Number.isInteger(body.updatedAt) && Math.abs(Date.now() - body.updatedAt) < 60_000);
+  // Écriture impossible par cette adresse.
+  assert.notEqual((await request(app).post('/api/defcon').send({ level: 1 })).status, 200);
+  assert.equal(db.prepare('SELECT level FROM defcon').get().level, 2);
+});
