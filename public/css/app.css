@@ -349,20 +349,37 @@ main.container { flex: 1; padding-top: 2.5rem; padding-bottom: 4rem; }
 .confirm-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.5rem; }
 .confirm-actions .button { flex: 1 1 auto; width: auto; margin: 0; }
 
-/* Activation 2FA : deux étapes numérotées, le QR et la clé regroupés dans un encadré. */
-.setup-steps { margin: 1.75rem 0 0; padding: 0; list-style: none; counter-reset: step; }
-.setup-steps > li { counter-increment: step; }
-.setup-steps > li + li { margin-top: 1.75rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
-.setup-steps h2 { display: flex; align-items: center; gap: 0.7rem; margin: 0; font-size: 1.3rem; }
-.setup-steps h2::before { content: counter(step); flex: none; display: grid; place-items: center; width: 1.9rem; height: 1.9rem;
-  border-radius: 50%; background: var(--navy); color: #fff; font-size: 0.95rem; font-stretch: 100%; }
-.step-hint { margin: 0.5rem 0 0; color: var(--soft); font-size: 0.95rem; }
-.scan-panel { margin-top: 1rem; padding: 1.25rem 1rem 1rem; background: var(--surface-alt); border-radius: var(--radius-small); text-align: center; }
-.qr { display: block; margin: 0 auto; background: #fff; padding: 0.6rem; border-radius: var(--radius-small);
+/* Fenêtre ouverte d'office par le serveur (activation 2FA) : la page derrière est inerte et voilée,
+   la fenêtre défile seule si l'écran est trop petit ; nommée pour rester devant l'en-tête pendant la transition de page. */
+.page-behind-modal { display: contents; }
+body:has(.modal-layer) { overflow: hidden; }
+.modal-layer { view-transition-name: modal-layer; position: fixed; inset: 0; z-index: 50; display: grid; padding: 1.5rem; overflow-y: auto;
+  background: rgb(7 24 48 / 0.6); animation: modal-fade 0.2s ease both; }
+.form-card.modal-card { width: 100%; margin: auto; border-top: 4px solid var(--navy); box-shadow: 0 30px 80px rgb(7 24 48 / 0.35);
+  animation: modal-rise 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes modal-fade { from { opacity: 0; } }
+@keyframes modal-rise { from { opacity: 0; transform: translateY(14px) scale(0.98); } }
+
+/* Activation 2FA : deux étapes numérotées côte à côte sur grand écran (QR à gauche, confirmation à droite),
+   empilées sous 860 px ; le QR et la clé regroupés dans un encadré. */
+.form-card.setup-card { max-width: 820px; }
+.setup-card h1 { margin-bottom: 0.25rem; }
+.setup-card .lead { margin: 0; }
+.setup-steps { display: grid; grid-template-columns: 1fr 1fr; margin: 1.5rem 0 0; padding: 0; list-style: none; counter-reset: step; }
+.setup-steps > li { min-width: 0; counter-increment: step; }
+.setup-steps > li:first-child { padding-right: 2rem; }
+.setup-steps > li + li { padding-left: 2rem; border-left: 1px solid var(--line); }
+.setup-steps h2 { display: flex; align-items: center; gap: 0.7rem; margin: 0; font-size: 1.25rem; }
+.setup-steps h2::before { content: counter(step); flex: none; display: grid; place-items: center; width: 1.8rem; height: 1.8rem;
+  border-radius: 50%; background: var(--navy); color: #fff; font-size: 0.9rem; font-stretch: 100%; }
+.step-hint { margin: 0.4rem 0 0; color: var(--soft); font-size: 0.9rem; line-height: 1.45; }
+.scan-panel { margin-top: 0.85rem; padding: 1rem 0.85rem 0.85rem; background: var(--surface-alt); border-radius: var(--radius-small);
+  text-align: center; }
+.qr { display: block; width: 168px; height: auto; margin: 0 auto; background: #fff; padding: 0.5rem; border-radius: var(--radius-small);
   box-shadow: 0 0 0 1px var(--line); }
-.scan-panel p { margin: 1rem 0 0.4rem; color: var(--soft); font-size: 0.88rem; }
-.totp-secret { display: block; padding: 0.55rem 0.7rem; background: var(--surface); border: 1px dashed #b9c4d4;
-  border-radius: var(--radius-small); color: var(--ink); font-family: var(--code); font-size: 0.88rem; letter-spacing: 0.06em;
+.scan-panel p { margin: 0.75rem 0 0.35rem; color: var(--soft); font-size: 0.85rem; }
+.totp-secret { display: block; padding: 0.5rem; background: var(--surface); border: 1px dashed #b9c4d4;
+  border-radius: var(--radius-small); color: var(--ink); font-family: var(--code); font-size: 0.8rem;
   overflow-wrap: anywhere; user-select: all; }
 .form-card .otp-input { font-family: var(--code); font-size: 1.3rem; letter-spacing: 0.35em; text-align: center; }
 .backup-codes { list-style: none; padding: 0; columns: 2; font-family: var(--code); }
@@ -587,6 +604,9 @@ main.container { flex: 1; padding-top: 2.5rem; padding-bottom: 4rem; }
   .planning-head { margin-bottom: 0.75rem; }
   .absence-grid { grid-template-columns: 1fr; }
   .absence-grid > .card { padding: 1.25rem; }
+  .setup-steps { grid-template-columns: 1fr; }
+  .setup-steps > li:first-child { padding-right: 0; }
+  .setup-steps > li + li { margin-top: 1.5rem; padding: 1.25rem 0 0; border-left: 0; border-top: 1px solid var(--line); }
 }
 
 @media (max-width: 520px) {
@@ -607,6 +627,7 @@ main.container { flex: 1; padding-top: 2.5rem; padding-bottom: 4rem; }
   .agent-tiles .quick-link strong { font-size: 1.15rem; }
   .home-section, .recruit { margin-top: 3.5rem; }
   .recruit { padding: 3rem 0; }
+  .modal-layer { padding: 0.75rem; }
   .scan-panel { padding: 1rem 0.75rem 0.75rem; }
   .totp-secret { padding: 0.55rem 0.5rem; font-size: 0.8rem; letter-spacing: 0; }
 }

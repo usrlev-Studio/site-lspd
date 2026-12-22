@@ -41,11 +41,13 @@ function renderRequests(req, res, { values = { start_date: '', end_date: '', rea
     reasonMax: ABSENCE_REASON_MAX, maxDays: ABSENCE_MAX_DAYS }, status);
 }
 
+// Données de l'accueil de l'espace agent, aussi affiché derrière la fenêtre d'activation 2FA.
+export const agentHomeLocals = (db) => ({ wide: true, news: latestAnnouncements(db, 'all', AGENT_NEWS_COUNT) });
+
 export function agentRoutes() {
   const router = Router();
   router.get('/agent', requireAuth, (req, res) => {
-    const news = latestAnnouncements(req.app.locals.db, 'all', AGENT_NEWS_COUNT);
-    res.page('agent/home', { title: 'Espace agent', wide: true, news });
+    res.page('agent/home', { title: 'Espace agent', ...agentHomeLocals(req.app.locals.db) });
   });
   // Le rôle staff et l'email ne quittent jamais la requête : seules les colonnes d'affichage sont copiées.
   router.get('/agent/hierarchie', requireAuth, (req, res) => {

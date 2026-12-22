@@ -1,13 +1,14 @@
-<section class="card form-card">
+<div class="modal-layer">
+<section class="card form-card modal-card<%= locals.codes ? '' : ' setup-card' %>" role="dialog" aria-modal="true" aria-labelledby="modal-title">
 <% if (locals.codes) { %>
-  <h1>Double authentification activée</h1>
+  <h1 id="modal-title">Double authentification activée</h1>
   <p class="lead">Conservez ces codes de secours en lieu sûr. Chacun ne sert qu'une fois et ils ne seront plus affichés.</p>
   <ul class="backup-codes mono">
     <% codes.forEach((c) => { %><li><%= c %></li><% }) %>
   </ul>
-  <a class="button button-link" href="/compte">Continuer</a>
+  <a class="button button-link" href="/agent">Continuer</a>
 <% } else { %>
-  <h1>Activer la double authentification</h1>
+  <h1 id="modal-title">Activer la double authentification</h1>
   <p class="lead">À chaque connexion, un code à 6 chiffres généré par votre téléphone sera demandé en plus du mot de passe.</p>
   <ol class="setup-steps">
     <li>
@@ -27,7 +28,7 @@
         <label for="password">Mot de passe actuel</label>
         <input id="password" name="password" type="password" maxlength="128" autocomplete="current-password" required>
         <label for="code">Code à 6 chiffres</label>
-        <input id="code" class="otp-input" name="code" type="text" inputmode="numeric" maxlength="8" autocomplete="one-time-code" spellcheck="false" required autofocus>
+        <input id="code" class="otp-input" name="code" type="text" inputmode="numeric" maxlength="8" autocomplete="one-time-code" spellcheck="false" required>
         <button type="submit" class="button">Activer</button>
       </form>
     </li>
@@ -44,3 +45,4 @@
   </div>
 <% } %>
 </section>
+</div>

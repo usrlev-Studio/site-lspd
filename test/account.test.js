@@ -34,6 +34,11 @@ test('admin.access sans 2FA : activation proposée à la connexion, sans obligat
   assert.match(setup.text, /Continuer sans double authentification \?/);
   assert.match(setup.text, /mot de passe suffit/);
   assert.match(setup.text, /href="\/agent">Continuer sans 2FA</);
+  // Fenêtre par-dessus l'accueil de l'espace agent, rendu inerte derrière ; l'accueil seul n'a pas de fenêtre.
+  assert.match(setup.text, /<div class="page-behind-modal" inert>[\s\S]*Bonjour, [\s\S]*<\/footer>\s*<\/div>\s*<div class="modal-layer">/);
+  assert.match(setup.text, /role="dialog" aria-modal="true" aria-labelledby="modal-title"/);
+  const home = await agent.get('/agent');
+  assert.doesNotMatch(home.text, /modal-layer|inert/);
 });
 
 test('agent sans admin.access ni 2FA : connexion directe vers /agent', async () => {
