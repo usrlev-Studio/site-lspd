@@ -30,33 +30,27 @@
 <div class="container agent-body">
   <nav class="agent-tiles" aria-label="Espace agent">
     <a class="quick-link" href="/agent/hierarchie">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v5H9V3Zm-5 13h6v5H4v-5Zm10 0h6v5h-6v-5ZM12 8v4M7 16v-4h10v4"/></svg>
       <strong>Hiérarchie</strong>
       <span>Les agents du département, grade par grade.</span>
     </a>
     <a class="quick-link" href="/agent/documents">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6V3Zm8 0v4h4M9 12h6M9 16h6"/></svg>
       <strong>Documents</strong>
       <span>Procédures, droits Miranda, codes radio.</span>
     </a>
     <a class="quick-link" href="/agent/annonces">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l6 4V6L7 10H4Zm13-1a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12"/></svg>
       <strong>Annonces</strong>
       <span>Annonces internes et publiques du service.</span>
     </a>
     <a class="quick-link" href="/agent/absences">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v15H5V5Zm0 5h14M9 3v4m6-4v4"/></svg>
       <strong>Absences</strong>
-      <span>Déclarer une absence, voir le planning.</span>
+      <span>Déclarer une absence et suivre vos demandes.</span>
     </a>
     <a class="quick-link" href="/compte">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9a7 7 0 0 1 14 0"/></svg>
       <strong>Mon compte</strong>
       <span>Mot de passe et double authentification.</span>
     </a>
     <% if (can('admin.access')) { %>
       <a class="quick-link agent-tile-admin" href="/admin">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6l-7-3Zm-3 9 2 2 4-4"/></svg>
         <strong>Administration</strong>
         <span>Gestion des agents, des grades, des annonces et du site.</span>
       </a>

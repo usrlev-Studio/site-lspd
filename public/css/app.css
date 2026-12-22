@@ -209,15 +209,14 @@ main.container { flex: 1; padding-top: 2.5rem; padding-bottom: 4rem; }
 .service-urgence { background: var(--red); color: #fde3e5; box-shadow: inset 0 3px 0 var(--red-dark); }
 .service-urgence:hover { background: var(--red-dark); box-shadow: inset 0 3px 0 var(--red-dark); }
 .service-urgence strong { color: #fff; }
-/* Tuiles d'accès des espaces agent et administration. */
-.quick-link { display: flex; flex-direction: column; gap: 0.35rem; padding: 1.4rem 1.4rem 1.5rem; background: var(--surface);
-  color: var(--soft); border: 1px solid var(--line); border-top: 4px solid var(--navy); border-radius: var(--radius);
-  box-shadow: var(--shadow); transition: border-color 0.15s, transform 0.15s; }
-.quick-link:hover { text-decoration: none; border-top-color: var(--accent); transform: translateY(-2px); }
-.quick-link svg { width: 40px; height: 40px; padding: 8px; margin-bottom: 0.5rem; border-radius: 50%; background: var(--surface-alt);
-  fill: none; stroke: var(--navy); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.quick-link strong { color: var(--navy); font-stretch: 75%; font-weight: 800; font-size: 1.3rem; line-height: 1.15; }
-.quick-link span { font-size: 0.93rem; line-height: 1.45; }
+/* Tuiles d'accès des espaces agent et administration : même langage que le bandeau de l'accueil, sans icônes.
+   Chaque case trace son filet (ombre de 1px) : une case vide en fin de grille reste blanche, sans trou gris. */
+.quick-link { display: block; padding: 1.35rem 1.5rem 1.45rem; background: var(--surface); color: var(--soft);
+  box-shadow: 0 0 0 1px var(--line); transition: background-color 0.15s, box-shadow 0.15s; }
+.quick-link:hover { text-decoration: none; background: var(--surface-alt); box-shadow: 0 0 0 1px var(--line), inset 4px 0 0 var(--accent); }
+.quick-link strong { display: block; margin-bottom: 0.3rem; color: var(--navy); font-stretch: 75%; font-weight: 800; font-size: 1.3rem;
+  line-height: 1.15; }
+.quick-link span { display: block; font-size: 0.93rem; line-height: 1.45; }
 
 /* Sections de l'accueil */
 .home-section { margin-top: 5rem; }
@@ -396,11 +395,13 @@ main.container { flex: 1; padding-top: 2.5rem; padding-bottom: 4rem; }
 .agent-card-facts dd { margin: 0; font-weight: 700; }
 .agent-body { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 1rem 3rem; align-items: start;
   margin-top: -4rem; }
-.agent-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
-.agent-tile-admin { grid-column: 1 / -1; background: var(--navy-light); border-color: var(--navy-light); border-top-color: var(--accent);
-  color: #c9d4e4; }
+.agent-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; overflow: hidden; background: var(--surface);
+  border-top: 4px solid var(--navy); border-radius: var(--radius); box-shadow: 0 14px 36px rgb(7 24 48 / 0.16); }
+.agent-tile-admin { grid-column: 1 / -1; background: var(--navy-light); color: #c9d4e4; box-shadow: 0 0 0 1px var(--navy-light); }
+.agent-tile-admin:hover { background: var(--navy); box-shadow: 0 0 0 1px var(--navy), inset 4px 0 0 var(--accent); }
 .agent-tile-admin strong { color: #fff; }
-.agent-tile-admin svg { background: rgb(255 255 255 / 0.12); stroke: #fff; }
+/* Grille à deux colonnes : une tuile seule sur sa ligne prend toute la largeur (pas de case vide). */
+.agent-tiles:not(.agent-body-single > .admin-tiles) > .quick-link:nth-child(odd):is(:last-child, :has(+ .agent-tile-admin)) { grid-column: 1 / -1; }
 .agent-body-single { grid-template-columns: 1fr; }
 .agent-body-single .admin-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .admin-tiles > .empty { grid-column: 1 / -1; margin: 0; }
