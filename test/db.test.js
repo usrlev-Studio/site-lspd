@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { openDb } from '../src/db/index.js';
+import { openDb, SCHEMA_VERSION } from '../src/db/index.js';
 
 const RANKS = ['Cadet', 'Officer I', 'Officer II', 'Officer III', 'Sergeant I', 'Sergeant II', 'Lieutenant',
   'Captain', 'Commander', 'Deputy Chief', 'Assistant Chief', 'Chief of Police', 'Sécurité Intérieure'];
@@ -21,7 +21,7 @@ test('seul le haut de la hiérarchie a toutes les permissions', () => {
   const rows = db.prepare('SELECT position, permissions FROM ranks ORDER BY position').all();
   for (const r of rows) {
     const perms = JSON.parse(r.permissions);
-    assert.equal(perms.length, r.position >= 12 ? 6 : 0);
+    assert.equal(perms.length, r.position >= 12 ? 7 : 0);
   }
   db.close();
 });
@@ -31,6 +31,6 @@ test('openDb est idempotent', () => {
   openDb(file).close();
   const db = openDb(file);
   assert.deepEqual(names(db), RANKS);
-  assert.equal(db.pragma('user_version', { simple: true }), 1);
+  assert.equal(db.pragma('user_version', { simple: true }), SCHEMA_VERSION);
   db.close();
 });

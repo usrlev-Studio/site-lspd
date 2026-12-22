@@ -16,6 +16,7 @@ import { adminRoutes } from './routes/admin/index.js';
 import { renderMarkdown } from './content/markdown.js';
 import { multipartImage } from './content/images.js';
 import { assetUrl } from './assets.js';
+import { getDefcon } from './models/defcon.js';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../public', import.meta.url));
 
@@ -79,6 +80,8 @@ export function createApp({ db, config, routes }) {
   app.use(pageRenderer);
   app.use(express.urlencoded({ extended: false, limit: '200kb' }));
   app.use(express.static(PUBLIC_DIR));
+  // Niveau DEFCON du bandeau, présent sur toutes les pages (une lecture SQLite par requête).
+  app.use((req, res, next) => { res.locals.defcon = getDefcon(db); next(); });
 
   app.use(sessionMiddleware({ db, config }));
   app.use(exposePermissions);

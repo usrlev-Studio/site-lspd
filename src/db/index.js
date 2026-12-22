@@ -5,15 +5,36 @@ import { seedDefaults } from './seed.js';
 
 const SCHEMA = readFileSync(new URL('./schema.sql', import.meta.url), 'utf8');
 
+// Permissions de la version 1 : un grade qui les avait toutes reçoit aussi celles ajoutées ensuite.
+const V1_PERMISSIONS = ['admin.access', 'announcements.manage', 'pages.manage', 'users.manage', 'ranks.manage', 'audit.view'];
+
+// Migrations appliquées dans l'ordre à partir de user_version ; chacune dans une transaction.
+const MIGRATIONS = [
+  (db) => db.exec(SCHEMA),
+  (db) => {
+    db.exec(`CREATE TABLE defcon (id INTEGER PRIMARY KEY CHECK (id = 1),
+      level INTEGER NOT NULL CHECK (level BETWEEN 1 AND 5), message TEXT NOT NULL DEFAULT '',
+      updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL, updated_at INTEGER);
+      INSERT INTO defcon (id, level) VALUES (1, 5);`);
+    const update = db.prepare('UPDATE ranks SET permissions = ? WHERE id = ?');
+    for (const rank of db.prepare('SELECT id, permissions FROM ranks').all()) {
+      const perms = JSON.parse(rank.permissions);
+      if (V1_PERMISSIONS.every((p) => perms.includes(p))) update.run(JSON.stringify([...perms, 'defcon.manage']), rank.id);
+    }
+  },
+];
+
+export const SCHEMA_VERSION = MIGRATIONS.length;
+
 export function openDb(file) {
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
   const db = new Database(file);
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
-  if (db.pragma('user_version', { simple: true }) === 0) {
+  for (let v = db.pragma('user_version', { simple: true }); v < MIGRATIONS.length; v += 1) {
     db.transaction(() => {
-      db.exec(SCHEMA);
-      db.pragma('user_version = 1');
+      MIGRATIONS[v](db);
+      db.pragma(`user_version = ${v + 1}`);
     })();
   }
   if (db.prepare('SELECT COUNT(*) AS n FROM ranks').get().n === 0) seedDefaults(db);

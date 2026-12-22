@@ -43,6 +43,7 @@ const ACTION_LABELS = {
   'rank.update': 'Modification de grade',
   'rank.move': 'Déplacement de grade',
   'rank.delete': 'Suppression de grade',
+  'defcon.update': 'Changement du niveau DEFCON',
   'founder.create': 'Création de compte',
 };
 
