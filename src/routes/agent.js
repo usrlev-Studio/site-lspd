@@ -19,7 +19,7 @@ const STATUS_LABELS = { pending: 'En attente', approved: 'Validée', refused: 'R
 // Annulation par l'agent : sa demande en attente ; un fondateur peut aussi annuler une absence validée d'office.
 const canCancel = (user, absence) => absence.status === 'pending' || (absence.status === 'approved' && user.staff_role === 'founder');
 
-function renderAbsences(req, res, { values = { start_date: '', end_date: '', reason: '' }, errors = {} } = {}, status = 200) {
+function renderPlanning(req, res) {
   const { db } = req.app.locals;
   const today = todayParis();
   const { year, month } = parseMonth(req.query.mois, today);
@@ -27,12 +27,18 @@ function renderAbsences(req, res, { values = { start_date: '', end_date: '', rea
   const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const planning = planningRows(listApprovedInRange(db, `${prefix}-01`, `${prefix}-${lastDay}`), year, month, today);
   const tomorrow = addDays(today, 1);
-  res.page('agent/absences', { title: 'Absences', planning, monthName: monthLabel({ year, month }),
+  res.page('agent/absences', { title: 'Planning des absences', planning, monthName: monthLabel({ year, month }),
     prevMonth: monthKey({ year, month }, -1), nextMonth: monthKey({ year, month }, 1),
     absentToday: listApprovedInRange(db, today, today),
     upcoming: listApprovedInRange(db, tomorrow, addDays(today, UPCOMING_DAYS)).filter((a) => a.start_date >= tomorrow),
-    own: listOwnAbsences(db, req.user.id).map((a) => ({ ...a, statusLabel: STATUS_LABELS[a.status], cancellable: canCancel(req.user, a) })),
-    values, errors, formatDay, reasonMax: ABSENCE_REASON_MAX, maxDays: ABSENCE_MAX_DAYS }, status);
+    formatDay });
+}
+
+function renderRequests(req, res, { values = { start_date: '', end_date: '', reason: '' }, errors = {} } = {}, status = 200) {
+  const own = listOwnAbsences(req.app.locals.db, req.user.id)
+    .map((a) => ({ ...a, statusLabel: STATUS_LABELS[a.status], cancellable: canCancel(req.user, a) }));
+  res.page('agent/absence-requests', { title: 'Mes demandes d\'absence', own, values, errors, formatDay,
+    reasonMax: ABSENCE_REASON_MAX, maxDays: ABSENCE_MAX_DAYS }, status);
 }
 
 export function agentRoutes() {
@@ -65,16 +71,17 @@ export function agentRoutes() {
     }
     return res.page('agent/document', { title: doc.title, doc });
   });
-  router.get('/agent/absences', requireAuth, (req, res) => renderAbsences(req, res));
-  router.post('/agent/absences', requireAuth, (req, res) => {
+  router.get('/agent/absences', requireAuth, renderPlanning);
+  router.get('/agent/absences/demandes', requireAuth, (req, res) => renderRequests(req, res));
+  router.post('/agent/absences/demandes', requireAuth, (req, res) => {
     const { db } = req.app.locals;
     const result = validateAbsence(db, { body: req.body, userId: req.user.id, today: todayParis() });
-    if (!result.data) return renderAbsences(req, res, result, 400);
+    if (!result.data) return renderRequests(req, res, result, 400);
     const isFounder = req.user.staff_role === 'founder';
     createAbsence(db, { userId: req.user.id, ...result.data, status: isFounder ? 'approved' : 'pending' });
     setFlash(req, 'success', isFounder ? 'Absence enregistrée.'
       : 'Demande d\'absence envoyée : elle apparaîtra au planning une fois validée.');
-    return res.redirect('/agent/absences');
+    return res.redirect('/agent/absences/demandes');
   });
   // L'agent annule sa demande en attente ; un fondateur (absences validées d'office) peut aussi annuler une validée.
   // Tout autre cas : même 404.
@@ -86,7 +93,7 @@ export function agentRoutes() {
     }
     deleteAbsence(db, absence.id);
     setFlash(req, 'success', 'Demande annulée.');
-    return res.redirect('/agent/absences');
+    return res.redirect('/agent/absences/demandes');
   });
   return router;
 }

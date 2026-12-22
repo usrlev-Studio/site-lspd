@@ -141,14 +141,15 @@ async function setup(opts) {
   return { app, db, user, agent };
 }
 
-async function declare(agent, fields, path = '/agent/absences') {
-  const page = await agent.get('/agent/absences');
+async function declare(agent, fields, path = '/agent/absences/demandes') {
+  const page = await agent.get('/agent/absences/demandes');
   return agent.post(path).type('form').send({ _csrf: csrfFrom(page), ...fields });
 }
 
 test('anonyme : redirigé vers /connexion', async () => {
   const { app } = makeApp();
-  for (const res of [await request(app).get('/agent/absences'), await request(app).post('/agent/absences'),
+  for (const res of [await request(app).get('/agent/absences'), await request(app).get('/agent/absences/demandes'),
+    await request(app).post('/agent/absences/demandes'),
     await request(app).post('/agent/absences/1/annuler')]) {
     assert.equal(res.status, 302);
     assert.match(res.headers.location, /^\/connexion/);
@@ -159,12 +160,12 @@ test('déclaration valide : en attente, invisible au planning des autres, visibl
   const { app, db, user, agent } = await setup();
   const res = await declare(agent, { start_date: day(1), end_date: day(3), reason: '  Vacances   en famille ' });
   assert.equal(res.status, 302);
-  assert.equal(res.headers.location, '/agent/absences');
+  assert.equal(res.headers.location, '/agent/absences/demandes');
   const [row] = rowsOf(db);
   assert.equal(row.status, 'pending');
   assert.equal(row.user_id, user.id);
   assert.equal(row.reason, 'Vacances en famille');
-  const mine = await agent.get('/agent/absences');
+  const mine = await agent.get('/agent/absences/demandes');
   assert.match(mine.text, /Vacances en famille/);
   assert.match(mine.text, /En attente/);
   assert.match(mine.text, /Annuler/);
@@ -187,6 +188,24 @@ test('absence validée : visible au planning d\'un autre agent, sans le motif', 
   assert.match(res.text, /Absent du/);
   assert.match(res.text, /Absents aujourd/);
   assert.doesNotMatch(res.text, /Motif très secret/);
+});
+
+test('pages séparées : le planning sans formulaire, les demandes sans planning', async () => {
+  const { db, user, agent } = await setup();
+  createAbsence(db, { userId: user.id, start: day(1), end: day(2), reason: 'Motif perso', status: 'pending' });
+  const planning = await agent.get('/agent/absences');
+  assert.equal(planning.status, 200);
+  assert.match(planning.text, /href="\/agent\/absences" aria-current="page">Planning</);
+  assert.match(planning.text, /href="\/agent\/absences\/demandes">Mes demandes</);
+  assert.doesNotMatch(planning.text, /Déclarer une absence|Motif perso|action="\/agent\/absences/);
+  const requests = await agent.get('/agent/absences/demandes');
+  assert.equal(requests.status, 200);
+  assert.match(requests.text, /href="\/agent\/absences\/demandes" aria-current="page">Mes demandes</);
+  assert.match(requests.text, /Déclarer une absence/);
+  assert.match(requests.text, /Motif perso/);
+  assert.doesNotMatch(requests.text, /class="planning"|Absents aujourd/);
+  assert.equal((await declare(agent, { start_date: day(1), end_date: day(2), reason: 'x' }, '/agent/absences')).status, 404);
+  assert.equal(rowsOf(db).length, 1);
 });
 
 test('déclaration invalide : 400 et rien en base', async () => {
@@ -256,19 +275,19 @@ test('annuler : un fondateur annule sa propre absence validée, un agent non', a
   assert.equal(made.status, 302);
   const [row] = rowsOf(founder.db);
   assert.equal(row.status, 'approved');
-  assert.match((await founder.agent.get('/agent/absences')).text, /Annuler/);
+  assert.match((await founder.agent.get('/agent/absences/demandes')).text, /Annuler/);
   assert.equal((await declare(founder.agent, {}, `/agent/absences/${row.id}/annuler`)).status, 302);
   assert.equal(findAbsence(founder.db, row.id), undefined);
   const { db, user, agent } = await setup();
   const own = createAbsence(db, { userId: user.id, start: day(1), end: day(2), reason: 'r', status: 'approved' });
-  assert.doesNotMatch((await agent.get('/agent/absences')).text, /Annuler/);
+  assert.doesNotMatch((await agent.get('/agent/absences/demandes')).text, /Annuler/);
   assert.equal((await declare(agent, {}, `/agent/absences/${own}/annuler`)).status, 404);
   assert.ok(findAbsence(db, own));
 });
 
 test('POST sans jeton CSRF : refusé', async () => {
   const { db, agent } = await setup();
-  const res = await agent.post('/agent/absences').type('form').send({ start_date: day(1), end_date: day(2), reason: 'x' });
+  const res = await agent.post('/agent/absences/demandes').type('form').send({ start_date: day(1), end_date: day(2), reason: 'x' });
   assert.equal(res.status, 403);
   assert.equal(rowsOf(db).length, 0);
 });

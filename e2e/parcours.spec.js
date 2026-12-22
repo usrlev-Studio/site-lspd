@@ -186,6 +186,11 @@ test.describe('absences : planning et liste mobile', () => {
     await expect(page.locator('table.planning')).toBeHidden();
     await expect(page.getByRole('heading', { name: 'Absents aujourd\'hui' })).toBeVisible();
     await expect(page.locator('.planning-list').getByText('Sam Sergeant').first()).toBeVisible();
+    await expect(page.getByText('Motif privé e2e')).toHaveCount(0); // le motif n'apparaît jamais au planning
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.getByRole('link', { name: 'Mes demandes' }).click();
+    await expect(page).toHaveURL(/\/agent\/absences\/demandes$/);
+    await expect(page.getByRole('heading', { name: 'Déclarer une absence' })).toBeVisible();
     await expect(page.getByText('Motif privé e2e').first()).toBeVisible(); // « Mes absences » : le motif reste visible de l'auteur
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
