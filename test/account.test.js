@@ -29,16 +29,54 @@ test('admin.access sans 2FA : activation proposée à la connexion, sans obligat
   const setup = await agent.get('/compte/2fa/activer');
   assert.equal(setup.status, 200);
   // « Passer » ouvre une fenêtre de confirmation (popover natif, sans script) qui rappelle le risque.
-  assert.match(setup.text, /popovertarget="skip-2fa">Passer pour l'instant</);
+  assert.match(setup.text, /popovertarget="skip-2fa">Ne pas activer</);
   assert.match(setup.text, /<div id="skip-2fa" class="confirm-popover" popover /);
   assert.match(setup.text, /Continuer sans double authentification \?/);
   assert.match(setup.text, /mot de passe suffit/);
-  assert.match(setup.text, /href="\/agent">Continuer sans 2FA</);
+  assert.match(setup.text, /<form class="confirm-actions" method="post" action="\/compte\/2fa\/passer">/);
+  assert.match(setup.text, /<button type="submit" class="button button-secondary">Continuer sans 2FA</);
+  assert.match(setup.text, /Cette fenêtre ne sera plus proposée/);
   // Fenêtre par-dessus l'accueil de l'espace agent, rendu inerte derrière ; l'accueil seul n'a pas de fenêtre.
   assert.match(setup.text, /<div class="page-behind-modal" inert>[\s\S]*Bonjour, [\s\S]*<\/footer>\s*<\/div>\s*<div class="modal-layer">/);
   assert.match(setup.text, /role="dialog" aria-modal="true" aria-labelledby="modal-title"/);
   const home = await agent.get('/agent');
   assert.doesNotMatch(home.text, /modal-layer|inert/);
+});
+
+test('« Continuer sans 2FA » est retenu : plus proposé aux connexions suivantes, activable depuis Mon compte', async () => {
+  const { app, db } = makeApp();
+  const admin = await createTestUser(db, { staff_role: 'admin' });
+  const { agent } = await loginLocation(app, admin);
+  // Sans jeton CSRF, rien n'est enregistré.
+  assert.equal((await agent.post('/compte/2fa/passer').type('form').send({})).status, 403);
+  assert.equal(findUserById(db, admin.id).totp_prompt_skipped, 0);
+
+  const res = await postForm(agent, '/compte/2fa/activer', '/compte/2fa/passer', {});
+  assert.equal(res.headers.location, '/agent');
+  assert.equal(findUserById(db, admin.id).totp_prompt_skipped, 1);
+  assert.equal(db.prepare('SELECT pending_totp_enc FROM sessions').get().pending_totp_enc, null);
+  const audit = db.prepare("SELECT actor_id FROM audit_log WHERE action = 'account.2fa_skipped'").all();
+  assert.deepEqual(audit.map((a) => a.actor_id), [admin.id]);
+  // Un second envoi ne journalise pas de nouveau.
+  await postForm(agent, '/compte', '/compte/2fa/passer', {});
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'account.2fa_skipped'").get().n, 1);
+
+  assert.equal((await loginLocation(app, admin)).location, '/agent');
+  // L'activation reste possible à la demande.
+  const setup = await agent.get('/compte/2fa/activer');
+  assert.equal(setup.status, 200);
+  assert.match(setup.text, /<img class="qr"/);
+});
+
+test('« Continuer sans 2FA » sans effet sur un compte qui a déjà la 2FA', async () => {
+  const { app, db, config } = makeApp();
+  const admin = await createTestUser(db, { staff_role: 'admin' });
+  const agent = await loginAs(app, admin);
+  enrollTotp(db, config, admin.id);
+  const res = await postForm(agent, '/compte', '/compte/2fa/passer', {});
+  assert.equal(res.headers.location, '/agent');
+  assert.equal(findUserById(db, admin.id).totp_prompt_skipped, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'account.2fa_skipped'").get().n, 0);
 });
 
 test('agent sans admin.access ni 2FA : connexion directe vers /agent', async () => {

@@ -14,8 +14,9 @@ export function enforceAccountGates(req, res, next) {
   return req.path === '/compte/mot-de-passe' ? next() : res.redirect('/compte/mot-de-passe');
 }
 
-// La 2FA est proposée (non imposée) à la connexion des comptes admin.access qui ne l'ont pas.
-export const suggest2fa = (user) => !user.totp_enabled && hasPermission(user, 'admin.access');
+// La 2FA est proposée (non imposée) à la connexion des comptes admin.access qui ne l'ont pas,
+// tant qu'ils n'ont pas choisi « Continuer sans 2FA ».
+export const suggest2fa = (user) => !user.totp_enabled && !user.totp_prompt_skipped && hasPermission(user, 'admin.access');
 
 function assertKnown(perms) {
   if (!perms.length) throw new Error('requireAnyPermission : au moins une permission');

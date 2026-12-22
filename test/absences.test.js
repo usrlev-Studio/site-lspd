@@ -36,7 +36,7 @@ test('parseMonth', () => {
 
 test('migration : base neuve, aucun grade n\'a absences.manage', () => {
   const db = openDb(':memory:');
-  assert.equal(SCHEMA_VERSION, 3);
+  assert.ok(SCHEMA_VERSION >= 3);
   assert.equal(db.pragma('user_version', { simple: true }), SCHEMA_VERSION);
   for (const r of db.prepare('SELECT permissions FROM ranks').all()) {
     assert.ok(!JSON.parse(r.permissions).includes('absences.manage'));

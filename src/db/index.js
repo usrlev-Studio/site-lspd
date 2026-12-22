@@ -30,6 +30,8 @@ const MIGRATIONS = [
     decided_by INTEGER REFERENCES users(id) ON DELETE SET NULL, decided_at INTEGER,
     created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, CHECK (end_date >= start_date));
     CREATE INDEX idx_absences_dates ON absences(status, start_date, end_date);`),
+  // « Continuer sans 2FA » est retenu : l'activation n'est plus proposée à chaque connexion.
+  (db) => db.exec('ALTER TABLE users ADD COLUMN totp_prompt_skipped INTEGER NOT NULL DEFAULT 0'),
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

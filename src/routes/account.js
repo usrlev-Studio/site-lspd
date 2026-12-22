@@ -125,6 +125,17 @@ export function accountRoutes() {
     }
   });
 
+  // « Continuer sans 2FA » : choix retenu, l'activation n'est plus proposée aux connexions suivantes.
+  router.post('/compte/2fa/passer', (req, res) => {
+    const { db } = req.app.locals;
+    if (req.session.pendingTotpEnc) setPendingTotp(req, null);
+    if (!req.user.totp_enabled && !req.user.totp_prompt_skipped) {
+      updateUser(db, req.user.id, { totp_prompt_skipped: 1 });
+      logAudit(db, { actorId: req.user.id, action: 'account.2fa_skipped', ip: req.ip });
+    }
+    return res.redirect('/agent');
+  });
+
   router.post('/compte/2fa/desactiver', async (req, res, next) => {
     try {
       const { db } = req.app.locals;

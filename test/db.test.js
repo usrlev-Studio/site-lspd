@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import Database from 'better-sqlite3';
 import { openDb, SCHEMA_VERSION } from '../src/db/index.js';
 
 const RANKS = ['Cadet', 'Officer I', 'Officer II', 'Officer III', 'Sergeant I', 'Sergeant II', 'Lieutenant',
@@ -33,5 +34,23 @@ test('openDb est idempotent', () => {
   const db = openDb(file);
   assert.deepEqual(names(db), RANKS);
   assert.equal(db.pragma('user_version', { simple: true }), SCHEMA_VERSION);
+  db.close();
+});
+
+test('migration d\'une base en version 3 : les comptes existants se verront encore proposer la 2FA', () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'lspd-db-')), 'v3.db');
+  // Base v3 minimale : seule la table des comptes compte pour la migration 4.
+  const v3 = new Database(file);
+  v3.exec(`CREATE TABLE ranks (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, position INTEGER NOT NULL UNIQUE,
+    permissions TEXT NOT NULL DEFAULT '[]');
+    INSERT INTO ranks (name, position) VALUES ('Chef', 1);
+    CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT NOT NULL);
+    INSERT INTO users (email) VALUES ('chef@lspd.gov');`);
+  v3.pragma('user_version = 3');
+  v3.close();
+
+  const db = openDb(file);
+  assert.equal(db.pragma('user_version', { simple: true }), SCHEMA_VERSION);
+  assert.equal(db.prepare('SELECT totp_prompt_skipped FROM users').get().totp_prompt_skipped, 0);
   db.close();
 });

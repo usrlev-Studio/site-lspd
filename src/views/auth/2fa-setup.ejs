@@ -33,15 +33,16 @@
       </form>
     </li>
   </ol>
-  <p class="skip-row"><button type="button" class="link-button skip-link" popovertarget="skip-2fa">Passer pour l'instant</button></p>
+  <p class="skip-row"><button type="button" class="link-button skip-link" popovertarget="skip-2fa">Ne pas activer</button></p>
   <div id="skip-2fa" class="confirm-popover" popover role="dialog" aria-labelledby="skip-2fa-title">
     <h2 id="skip-2fa-title">Continuer sans double authentification ?</h2>
     <p>Sans double authentification, votre mot de passe suffit pour se connecter à votre compte : s'il est deviné ou volé, quelqu'un d'autre peut l'utiliser.</p>
-    <p class="muted">Vous pourrez l'activer plus tard depuis «&nbsp;Mon compte&nbsp;».</p>
-    <div class="confirm-actions">
+    <p class="muted">Cette fenêtre ne sera plus proposée. Vous pourrez l'activer plus tard depuis «&nbsp;Mon compte&nbsp;».</p>
+    <form class="confirm-actions" method="post" action="/compte/2fa/passer">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <button type="button" class="button" popovertarget="skip-2fa" popovertargetaction="hide">Activer maintenant</button>
-      <a class="button button-link button-secondary" href="/agent">Continuer sans 2FA</a>
-    </div>
+      <button type="submit" class="button button-secondary">Continuer sans 2FA</button>
+    </form>
   </div>
 <% } %>
 </section>

@@ -33,6 +33,7 @@ const ACTION_LABELS = {
   'account.password_changed': 'Changement de mot de passe',
   'account.2fa_enabled': 'Activation de la 2FA',
   'account.2fa_disabled': 'Désactivation de la 2FA',
+  'account.2fa_skipped': 'Refus de la 2FA proposée',
   'account.reset': 'Réinitialisation de compte',
   'announcement.create': 'Création d\'annonce',
   'announcement.update': 'Modification d\'annonce',
