@@ -44,7 +44,7 @@ test('Founder : connexion, 2FA, création d\'un Sergeant I, annonce publique ave
   await confirm.getByRole('button', { name: 'Activer maintenant' }).click();
   await expect(confirm).toBeHidden();
   await expect(page).toHaveURL(/\/compte\/2fa\/activer$/);
-  const secret = (await page.locator('p', { hasText: 'Saisie manuelle' }).locator('.mono').innerText()).trim();
+  const secret = (await page.locator('.totp-secret').innerText()).trim();
   await page.getByLabel('Mot de passe actuel').fill(FOUNDER.password);
   await page.getByLabel('Code à 6 chiffres').fill(generateSync({ secret }));
   await page.getByRole('button', { name: 'Activer' }).click();

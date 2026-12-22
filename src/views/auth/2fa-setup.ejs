@@ -8,25 +8,39 @@
   <a class="button button-link" href="/compte">Continuer</a>
 <% } else { %>
   <h1>Activer la double authentification</h1>
-  <p class="lead">Scannez ce QR code avec votre application d'authentification, puis saisissez le code affiché.</p>
-  <img class="qr" src="<%= qrDataUrl %>" alt="QR code d'activation" width="200" height="200">
-  <p class="muted">Saisie manuelle : <span class="mono"><%= secret %></span></p>
-  <% if (locals.error) { %><p class="form-error" role="alert"><%= error %></p><% } %>
-  <form method="post" action="/compte/2fa/activer">
-    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-    <label for="password">Mot de passe actuel</label>
-    <input id="password" name="password" type="password" maxlength="128" autocomplete="current-password" required>
-    <label for="code">Code à 6 chiffres</label>
-    <input id="code" name="code" type="text" inputmode="numeric" maxlength="8" autocomplete="one-time-code" spellcheck="false" required autofocus>
-    <button type="submit" class="button">Activer</button>
-  </form>
-  <p><button type="button" class="link-button skip-link" popovertarget="skip-2fa">Passer pour l'instant</button></p>
+  <p class="lead">À chaque connexion, un code à 6 chiffres généré par votre téléphone sera demandé en plus du mot de passe.</p>
+  <ol class="setup-steps">
+    <li>
+      <h2>Ajoutez le compte sur votre téléphone</h2>
+      <p class="step-hint">Scannez le QR code avec une application d'authentification (Google Authenticator, Microsoft Authenticator…).</p>
+      <div class="scan-panel">
+        <img class="qr" src="<%= qrDataUrl %>" alt="QR code d'activation" width="200" height="200">
+        <p>Pas d'appareil photo ? Saisissez cette clé :</p>
+        <code class="totp-secret"><%= secret %></code>
+      </div>
+    </li>
+    <li>
+      <h2>Confirmez avec le code affiché</h2>
+      <% if (locals.error) { %><p class="form-error" role="alert"><%= error %></p><% } %>
+      <form method="post" action="/compte/2fa/activer">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <label for="password">Mot de passe actuel</label>
+        <input id="password" name="password" type="password" maxlength="128" autocomplete="current-password" required>
+        <label for="code">Code à 6 chiffres</label>
+        <input id="code" class="otp-input" name="code" type="text" inputmode="numeric" maxlength="8" autocomplete="one-time-code" spellcheck="false" required autofocus>
+        <button type="submit" class="button">Activer</button>
+      </form>
+    </li>
+  </ol>
+  <p class="skip-row"><button type="button" class="link-button skip-link" popovertarget="skip-2fa">Passer pour l'instant</button></p>
   <div id="skip-2fa" class="confirm-popover" popover role="dialog" aria-labelledby="skip-2fa-title">
     <h2 id="skip-2fa-title">Continuer sans double authentification ?</h2>
     <p>Sans double authentification, votre mot de passe suffit pour se connecter à votre compte : s'il est deviné ou volé, quelqu'un d'autre peut l'utiliser.</p>
-    <p class="muted">Vous pourrez l'activer plus tard depuis « Mon compte ».</p>
-    <button type="button" class="button" popovertarget="skip-2fa" popovertargetaction="hide">Activer maintenant</button>
-    <a class="button button-link button-secondary" href="/agent">Continuer sans 2FA</a>
+    <p class="muted">Vous pourrez l'activer plus tard depuis «&nbsp;Mon compte&nbsp;».</p>
+    <div class="confirm-actions">
+      <button type="button" class="button" popovertarget="skip-2fa" popovertargetaction="hide">Activer maintenant</button>
+      <a class="button button-link button-secondary" href="/agent">Continuer sans 2FA</a>
+    </div>
   </div>
 <% } %>
 </section>
