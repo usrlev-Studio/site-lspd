@@ -7,8 +7,8 @@ Le bot Discord existant du serveur (application déjà créée sur Discord, sans
 
 ## Approches envisagées
 - **Webhook Discord sans bot** : écarté, le bot existe déjà.
-- **Le site prévient le bot (push)** : instantané, mais le bot doit écouter des connexions, avec une clé partagée. Écarté : une minute de délai suffit.
-- **Le bot lit le site toutes les minutes (retenu)** : simple, aucune écriture possible depuis le bot.
+- **Le site prévient le bot (push)** : instantané, mais le bot doit écouter des connexions, avec une clé partagée. Écarté : une lecture toutes les 5 secondes suffit.
+- **Le bot lit le site toutes les 5 secondes (retenu)** : simple, aucune écriture possible depuis le bot.
 
 Notes de mise à jour : **rédigées par Claude à chaque déploiement** (choix B de l'utilisateur), pas depuis l'administration.
 
@@ -25,7 +25,7 @@ Notes de mise à jour : **rédigées par Claude à chaque déploiement** (choix 
   - au démarrage du bot (donc après chaque déploiement), chaque note non encore publiée part dans #patchnotes ;
   - premier démarrage sans état : seule la note la plus récente est publiée (pas de rafale).
 - **État** : `bot-data/state.json` (identifiant du message DEFCON, notes déjà publiées).
-- **Robustesse** : site injoignable ou Discord en erreur → journalisé, nouvel essai à la minute suivante, pas d'arrêt du bot.
+- **Robustesse** : site injoignable ou Discord en erreur → journalisé, nouvel essai au passage suivant, pas d'arrêt du bot.
 - **Droits Discord** : intent `Guilds` uniquement ; dans les deux salons : voir, envoyer, intégrer des liens.
 
 ## Non-objectifs

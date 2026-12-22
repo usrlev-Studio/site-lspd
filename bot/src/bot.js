@@ -27,16 +27,12 @@ export function createBot({ config, notes, state, getChannel, fetchDefcon, setPr
 
   // Un seul message DEFCON, modifié à chaque changement ; recréé s'il a été supprimé.
   async function syncDefcon() {
-    let defcon;
-    try {
-      defcon = await fetchDefcon();
-    } catch (err) {
-      log(`DEFCON illisible sur le site : ${err.message}`);
-      return;
-    }
-    setPresence(presenceText(defcon));
+    const defcon = await fetchDefcon().catch((err) => {
+      throw new Error(`site illisible (${err.message})`);
+    });
     const key = JSON.stringify(defcon);
-    if (key === lastDefcon) return;
+    if (key === lastDefcon) return; // rien n'a changé : aucun appel à Discord
+    setPresence(presenceText(defcon));
     const channel = await getChannel(config.defconChannelId);
     const payload = { embeds: [defconEmbed(defcon)], allowedMentions: NO_MENTIONS };
     const existing = state.defconMessageId
@@ -56,18 +52,23 @@ export function createBot({ config, notes, state, getChannel, fetchDefcon, setPr
     log(`DEFCON affiché : ${presenceText(defcon)}`);
   }
 
-  // Chaque partie échoue seule et sera retentée au passage suivant.
+  // Chaque partie échoue seule et sera retentée au passage suivant. Une panne qui dure n'est journalisée
+  // qu'une fois (pas une ligne toutes les quelques secondes), puis son retour à la normale.
+  const failures = new Map();
+  async function step(name, fn) {
+    try {
+      await fn();
+      if (failures.delete(name)) log(`${name} : rétabli`);
+    } catch (err) {
+      if (failures.get(name) === err.message) return;
+      failures.set(name, err.message);
+      log(`${name} en échec : ${err.message}`);
+    }
+  }
+
   async function tick() {
-    try {
-      await publishNotes();
-    } catch (err) {
-      log(`Échec des notes de mise à jour : ${err.message}`);
-    }
-    try {
-      await syncDefcon();
-    } catch (err) {
-      log(`Échec de l'affichage DEFCON : ${err.message}`);
-    }
+    await step('Notes de mise à jour', publishNotes);
+    await step('Affichage DEFCON', syncDefcon);
   }
 
   // Passages successifs, jamais en parallèle : le suivant est programmé après la fin du précédent.

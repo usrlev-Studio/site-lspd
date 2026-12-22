@@ -146,7 +146,7 @@ Ces archives restent sur le VPS : en copier régulièrement une ailleurs (`scp r
 ### Bot Discord (`bot/`)
 
 Second conteneur (`lspd-bot`, mêmes protections, 128 Mo, aucun port). Il lit le niveau DEFCON sur
-`http://lspd:3000/api/defcon` (réseau interne Docker) toutes les minutes. Il l'affiche dans son statut et dans un
+`http://lspd:3000/api/defcon` (réseau interne Docker) toutes les 5 secondes. Il l'affiche dans son statut et dans un
 message unique du salon DEFCON, modifié à chaque changement. Il publie aussi dans le salon des notes chaque note de
 `bot/patchnotes.json` pas encore envoyée, au démarrage donc après chaque déploiement (premier démarrage : la plus
 récente seulement). Son état est dans `bot-data/state.json`.

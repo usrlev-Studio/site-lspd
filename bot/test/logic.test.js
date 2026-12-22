@@ -15,9 +15,12 @@ const note = (id, title = `Note ${id}`) => ({ id, date: id.slice(0, 10), title, 
 test('config : valeurs par défaut, erreurs regroupées sans afficher le jeton', () => {
   const c = loadConfig(ENV);
   assert.equal(c.siteUrl, 'http://lspd:3000');
-  assert.equal(c.pollMs, 60_000);
+  assert.equal(c.pollMs, 5_000);
   assert.equal(c.stateFile, 'data/state.json');
-  assert.equal(loadConfig({ ...ENV, POLL_SECONDS: '5' }).pollMs, 15_000);
+  assert.equal(loadConfig({ ...ENV, POLL_SECONDS: '1' }).pollMs, 5_000);
+  assert.equal(loadConfig({ ...ENV, POLL_SECONDS: '30' }).pollMs, 30_000);
+  assert.equal(loadConfig({ ...ENV, POLL_SECONDS: 'abc' }).pollMs, 5_000);
+  assert.equal(loadConfig({ ...ENV, POLL_SECONDS: '99999' }).pollMs, 3_600_000);
   assert.throws(() => loadConfig({}), /DISCORD_TOKEN.*DEFCON_CHANNEL_ID.*PATCHNOTES_CHANNEL_ID/);
   assert.throws(() => loadConfig({ ...ENV, DEFCON_CHANNEL_ID: '#defcon' }), /DEFCON_CHANNEL_ID/);
   assert.throws(() => loadConfig({ ...ENV, SITE_URL: 'file:///etc/passwd' }), /SITE_URL/);

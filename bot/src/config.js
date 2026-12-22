@@ -1,6 +1,8 @@
 // Configuration lue dans l'environnement (fichier bot/.env sur le serveur). Le jeton n'apparaît dans aucun message.
 const SNOWFLAKE = /^\d{17,20}$/;
-const POLL_MIN_SECONDS = 15;
+// Lecture locale très légère (réseau Docker interne) : un changement de DEFCON apparaît en quelques secondes.
+const POLL_DEFAULT_SECONDS = 5;
+const POLL_MIN_SECONDS = 5;
 const POLL_MAX_SECONDS = 3600;
 
 export function loadConfig(env) {
@@ -18,13 +20,13 @@ export function loadConfig(env) {
     errors.push('SITE_URL doit être une adresse http(s)');
   }
   if (errors.length) throw new Error(errors.join(' ; '));
-  const seconds = Number.parseInt(env.POLL_SECONDS ?? '60', 10);
+  const seconds = Number.parseInt(env.POLL_SECONDS ?? '', 10);
   return {
     token,
     defconChannelId: env.DEFCON_CHANNEL_ID.trim(),
     patchnotesChannelId: env.PATCHNOTES_CHANNEL_ID.trim(),
     siteUrl: siteUrl.origin,
     stateFile: env.STATE_FILE || 'data/state.json',
-    pollMs: 1000 * Math.min(POLL_MAX_SECONDS, Math.max(POLL_MIN_SECONDS, Number.isFinite(seconds) ? seconds : 60)),
+    pollMs: 1000 * Math.min(POLL_MAX_SECONDS, Math.max(POLL_MIN_SECONDS, Number.isFinite(seconds) ? seconds : POLL_DEFAULT_SECONDS)),
   };
 }

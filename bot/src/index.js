@@ -20,14 +20,26 @@ const notes = loadPatchnotes(new URL('../patchnotes.json', import.meta.url));
 const state = loadState(config.stateFile);
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 
+// Le bot n'envoie son statut qu'au changement de niveau ; Discord l'oublie après une reconnexion complète,
+// il est donc renvoyé à chaque nouvelle session.
+let presence = null;
+const applyPresence = () => {
+  if (presence) client.user.setPresence({ activities: [{ type: ActivityType.Custom, name: presence, state: presence }] });
+};
+
 const bot = createBot({
   config, notes, state, log,
   getChannel: (id) => client.channels.fetch(id),
   fetchDefcon: () => fetchDefcon(config.siteUrl),
-  setPresence: (text) => client.user.setPresence({ activities: [{ type: ActivityType.Custom, name: text, state: text }] }),
+  setPresence: (text) => {
+    if (text === presence) return; // déjà affiché (ex. le message DEFCON a échoué et sera retenté)
+    presence = text;
+    applyPresence();
+  },
   save: (s) => saveState(config.stateFile, s),
 });
 
+client.on(Events.ShardReady, applyPresence);
 client.once(Events.ClientReady, () => {
   log(`connecté en tant que ${client.user.tag}`);
   bot.start(config.pollMs);

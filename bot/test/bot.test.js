@@ -51,12 +51,14 @@ test('DEFCON : premier passage crée le message, ensuite il est modifié seuleme
 
   await t.bot.tick();
   assert.equal(t.discord.edited.length, 0);
+  assert.equal(t.presences.length, 1); // niveau inchangé : statut non renvoyé à Discord
   t.current.defcon = { ...DEFCON, level: 1, label: 'Alerte maximale', updatedAt: 2 };
   await t.bot.tick();
   assert.equal(t.discord.edited.length, 1);
   assert.equal(t.discord.edited[0].id, 'm2');
   assert.equal(t.discord.edited[0].payload.embeds[0].title, 'DEFCON 1 · Alerte maximale');
   assert.equal(t.presences.at(-1), 'DEFCON 1 · Alerte maximale');
+  assert.equal(t.presences.length, 2);
 });
 
 test('DEFCON : message supprimé sur Discord → recréé', async () => {
@@ -67,15 +69,19 @@ test('DEFCON : message supprimé sur Discord → recréé', async () => {
   assert.equal(t.saves.at(-1).defconMessageId, 'm1');
 });
 
-test('DEFCON : site injoignable → journalisé, réessayé au passage suivant', async () => {
+test('DEFCON : site injoignable → journalisé une seule fois, réessayé, retour signalé', async () => {
   const t = setup({ state: { postedNotes: NOTES.map((n) => n.id) } });
   t.current.defcon = new Error('connexion refusée');
   await t.bot.tick();
+  await t.bot.tick();
+  await t.bot.tick();
   assert.equal(t.discord.sent.length, 0);
-  assert.match(t.logs.join('\n'), /DEFCON.*connexion refusée/);
+  assert.deepEqual(t.logs, ['Affichage DEFCON en échec : site illisible (connexion refusée)']);
   t.current.defcon = DEFCON;
   await t.bot.tick();
+  await t.bot.tick();
   assert.equal(t.discord.sent.length, 1);
+  assert.deepEqual(t.logs.slice(1), ['DEFCON affiché : DEFCON 2 · Alerte élevée', 'Affichage DEFCON : rétabli']);
 });
 
 test('DEFCON : autre erreur Discord → pas de doublon, réessayé', async () => {
@@ -110,7 +116,7 @@ test('notes : envoi en échec → réessayé au passage suivant sans doublon', a
   };
   await t.bot.tick();
   assert.deepEqual(t.state.postedNotes, ['2026-12-22']);
-  assert.match(t.logs.join('\n'), /notes.*Discord indisponible/);
+  assert.match(t.logs.join('\n'), /Notes de mise à jour en échec : Discord indisponible/);
   fail = false;
   await t.bot.tick();
   await t.bot.tick();
