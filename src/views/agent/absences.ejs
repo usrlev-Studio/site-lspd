@@ -1,0 +1,111 @@
+<h1>Absences</h1>
+<p><a href="/agent">« Espace agent</a></p>
+
+<section class="card absence-planning" aria-labelledby="planning-heading">
+  <div class="planning-head">
+    <h2 id="planning-heading">Planning de <%= monthName %></h2>
+    <p class="planning-nav">
+      <a href="/agent/absences?mois=<%= prevMonth %>">« Mois précédent</a>
+      <a href="/agent/absences?mois=<%= nextMonth %>">Mois suivant »</a>
+    </p>
+  </div>
+  <% if (!planning.agents.length) { %>
+    <p class="muted">Aucune absence validée ce mois-ci.</p>
+  <% } else { %>
+    <table class="planning">
+      <caption class="visually-hidden">Absences validées de <%= monthName %></caption>
+      <thead>
+        <tr>
+          <th scope="col" class="planning-agent">Agent</th>
+          <% planning.days.forEach((d) => { %>
+            <th scope="col" class="<%= d.weekend ? 'is-weekend ' : '' %><%= d.today ? 'is-today' : '' %>"><%= d.day %></th>
+          <% }) %>
+        </tr>
+      </thead>
+      <tbody>
+        <% planning.agents.forEach((agent) => { %>
+          <tr>
+            <th scope="row" class="planning-agent"><%= agent.first_name %> <%= agent.last_name %><span class="muted"><%= agent.rank_name %></span></th>
+            <% agent.cells.forEach((c) => { %>
+              <% if (c.bar) { %>
+                <td colspan="<%= c.span %>" class="planning-bar"><span class="visually-hidden"><%= c.label %></span></td>
+              <% } else { %>
+                <td class="<%= c.weekend ? 'is-weekend ' : '' %><%= c.today ? 'is-today' : '' %>"></td>
+              <% } %>
+            <% }) %>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  <% } %>
+
+  <div class="planning-list">
+    <h3>Absents aujourd'hui</h3>
+    <% if (!absentToday.length) { %>
+      <p class="muted">Personne n'est absent aujourd'hui.</p>
+    <% } else { %>
+      <ul class="panel-list">
+        <% absentToday.forEach((a) => { %>
+          <li><span class="panel-title"><%= a.first_name %> <%= a.last_name %> <span class="muted">· <%= a.rank_name %></span></span>
+            <span class="muted">jusqu'au <%= formatDay(a.end_date) %></span></li>
+        <% }) %>
+      </ul>
+    <% } %>
+    <h3>À venir (30 prochains jours)</h3>
+    <% if (!upcoming.length) { %>
+      <p class="muted">Aucune absence à venir.</p>
+    <% } else { %>
+      <ul class="panel-list">
+        <% upcoming.forEach((a) => { %>
+          <li><span class="panel-title"><%= a.first_name %> <%= a.last_name %> <span class="muted">· <%= a.rank_name %></span></span>
+            <span class="muted">du <%= formatDay(a.start_date) %> au <%= formatDay(a.end_date) %></span></li>
+        <% }) %>
+      </ul>
+    <% } %>
+  </div>
+</section>
+
+<section class="card form-card wide absence-form" aria-labelledby="declare-heading">
+  <h2 id="declare-heading">Déclarer une absence</h2>
+  <p class="muted">Votre demande est examinée par la hiérarchie. Le motif n'est visible que de vous et des responsables, jamais sur le planning. Durée maximale : <%= maxDays %> jours.</p>
+  <form method="post" action="/agent/absences">
+    <input type="hidden" name="_csrf" value="<%= locals.csrfToken %>">
+    <label for="start_date">Premier jour d'absence</label>
+    <input id="start_date" name="start_date" type="date" required value="<%= values.start_date %>">
+    <% if (errors.start_date) { %><p class="form-error" role="alert"><%= errors.start_date %></p><% } %>
+
+    <label for="end_date">Dernier jour d'absence</label>
+    <input id="end_date" name="end_date" type="date" required value="<%= values.end_date %>">
+    <% if (errors.end_date) { %><p class="form-error" role="alert"><%= errors.end_date %></p><% } %>
+
+    <label for="reason">Motif (<%= reasonMax %> caractères maximum)</label>
+    <input id="reason" name="reason" type="text" required maxlength="<%= reasonMax %>" value="<%= values.reason %>"
+      placeholder="Ex. : congés, raisons personnelles">
+    <% if (errors.reason) { %><p class="form-error" role="alert"><%= errors.reason %></p><% } %>
+
+    <button type="submit" class="button">Envoyer la demande</button>
+  </form>
+</section>
+
+<section class="card" aria-labelledby="own-heading">
+  <h2 id="own-heading">Mes absences</h2>
+  <% if (!own.length) { %>
+    <p class="muted">Vous n'avez déclaré aucune absence.</p>
+  <% } else { %>
+    <ul class="panel-list own-absences">
+      <% own.forEach((a) => { %>
+        <li>
+          <span class="panel-title">Du <%= formatDay(a.start_date) %> au <%= formatDay(a.end_date) %>
+            <span class="badge mono absence-<%= a.status %>"><%= a.statusLabel %></span></span>
+          <span class="muted"><%= a.reason %></span>
+          <% if (a.status === 'pending') { %>
+            <form class="inline-form" method="post" action="/agent/absences/<%= a.id %>/annuler">
+              <input type="hidden" name="_csrf" value="<%= locals.csrfToken %>">
+              <button type="submit" class="link-button">Annuler</button>
+            </form>
+          <% } %>
+        </li>
+      <% }) %>
+    </ul>
+  <% } %>
+</section>

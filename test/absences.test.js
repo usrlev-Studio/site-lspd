@@ -4,8 +4,11 @@ import { openDb, SCHEMA_VERSION } from '../src/db/index.js';
 import { createUser } from '../src/models/users.js';
 import { findRankByName } from '../src/models/ranks.js';
 import { todayParis, daysBetween, parseMonth, hasOverlap, createAbsence, findAbsence, listOwnAbsences,
-  listApprovedInRange, listForManagers, decideAbsence, updateAbsence, deleteAbsence } from '../src/models/absences.js';
+  listApprovedInRange, listForManagers, decideAbsence, updateAbsence, deleteAbsence, addDays, planningRows, monthKey, monthLabel,
+  validateAbsence } from '../src/models/absences.js';
 import { actionLabel } from '../src/models/audit.js';
+import request from 'supertest';
+import { makeApp, createTestUser, loginAs, csrfFrom } from './helpers.js';
 
 let n = 0;
 function addUser(db, { rankName = 'Cadet', active = 1 } = {}) {
@@ -119,5 +122,178 @@ test('listForManagers : pending toujours, le reste tant que non terminé', () =>
   assert.ok(!ids.includes(oldApproved));
   const row = listForManagers(db, '2026-12-22')[0];
   assert.ok('staff_role' in row && 'rank_position' in row && 'user_id' in row);
+  db.close();
+});
+
+// ---- Côté agent ----
+const TODAY = todayParis();
+const day = (n) => addDays(TODAY, n);
+const rowsOf = (db) => db.prepare('SELECT * FROM absences ORDER BY id').all();
+
+async function setup(opts) {
+  const { app, db } = makeApp();
+  const user = await createTestUser(db, opts);
+  const agent = await loginAs(app, user);
+  return { app, db, user, agent };
+}
+
+async function declare(agent, fields, path = '/agent/absences') {
+  const page = await agent.get('/agent/absences');
+  return agent.post(path).type('form').send({ _csrf: csrfFrom(page), ...fields });
+}
+
+test('anonyme : redirigé vers /connexion', async () => {
+  const { app } = makeApp();
+  for (const res of [await request(app).get('/agent/absences'), await request(app).post('/agent/absences'),
+    await request(app).post('/agent/absences/1/annuler')]) {
+    assert.equal(res.status, 302);
+    assert.match(res.headers.location, /^\/connexion/);
+  }
+});
+
+test('déclaration valide : en attente, invisible au planning des autres, visible dans « Mes absences »', async () => {
+  const { app, db, user, agent } = await setup();
+  const res = await declare(agent, { start_date: day(1), end_date: day(3), reason: '  Vacances   en famille ' });
+  assert.equal(res.status, 302);
+  assert.equal(res.headers.location, '/agent/absences');
+  const [row] = rowsOf(db);
+  assert.equal(row.status, 'pending');
+  assert.equal(row.user_id, user.id);
+  assert.equal(row.reason, 'Vacances en famille');
+  const mine = await agent.get('/agent/absences');
+  assert.match(mine.text, /Vacances en famille/);
+  assert.match(mine.text, /En attente/);
+  assert.match(mine.text, /Annuler/);
+  const other = await loginAs(app, await createTestUser(db));
+  const page = await other.get(`/agent/absences?mois=${day(1).slice(0, 7)}`);
+  assert.equal(page.status, 200);
+  assert.doesNotMatch(page.text, /Vacances en famille/);
+  assert.doesNotMatch(page.text, new RegExp(user.email));
+  assert.match(page.text, /Aucune absence validée ce mois-ci/);
+});
+
+test('absence validée : visible au planning d\'un autre agent, sans le motif', async () => {
+  const { app, db, user } = await setup();
+  createAbsence(db, { userId: user.id, start: TODAY, end: day(2), reason: 'Motif très secret', status: 'approved' });
+  const other = await loginAs(app, await createTestUser(db));
+  const res = await other.get('/agent/absences');
+  assert.equal(res.status, 200);
+  assert.match(res.text, /class="planning"/);
+  assert.match(res.text, /Test\d+/);
+  assert.match(res.text, /Absent du/);
+  assert.match(res.text, /Absents aujourd/);
+  assert.doesNotMatch(res.text, /Motif très secret/);
+});
+
+test('déclaration invalide : 400 et rien en base', async () => {
+  const { db, agent } = await setup();
+  const long = 'x'.repeat(201);
+  const cases = [
+    { start_date: day(-1), end_date: day(2), reason: 'Début passé' },
+    { start_date: day(5), end_date: day(4), reason: 'Fin avant début' },
+    { start_date: day(1), end_date: day(91), reason: '91 jours' },
+    { start_date: day(1), end_date: day(2), reason: '   ' },
+    { start_date: day(1), end_date: day(2), reason: long },
+    { start_date: '2026-02-30', end_date: '2026-03-02', reason: 'Date impossible' },
+    { start_date: '2027-13-01', end_date: '2027-13-02', reason: 'Mois impossible' },
+    { start_date: 'demain', end_date: day(2), reason: 'Format' },
+  ];
+  for (const fields of cases) {
+    const res = await declare(agent, fields);
+    assert.equal(res.status, 400, JSON.stringify(fields).slice(0, 60));
+    assert.match(res.text, /form-error/);
+  }
+  assert.equal(rowsOf(db).length, 0);
+  const ok = await declare(agent, { start_date: day(1), end_date: day(90), reason: '90 jours pile' });
+  assert.equal(ok.status, 302);
+});
+
+test('déclaration : chevauchement refusé, saisie conservée', async () => {
+  const { db, agent } = await setup();
+  await declare(agent, { start_date: day(2), end_date: day(5), reason: 'Première' });
+  const res = await declare(agent, { start_date: day(5), end_date: day(8), reason: 'Seconde' });
+  assert.equal(res.status, 400);
+  assert.match(res.text, /Vous avez déjà une absence sur ces dates\./);
+  assert.match(res.text, /value="Seconde"/);
+  assert.equal(rowsOf(db).length, 1);
+});
+
+test('fondateur : validée directement', async () => {
+  const { db, agent } = await setup({ staff_role: 'founder' });
+  await declare(agent, { start_date: day(1), end_date: day(2), reason: 'Fondateur' });
+  assert.equal(rowsOf(db)[0].status, 'approved');
+});
+
+test('annuler : la sienne en attente est supprimée, les autres cas donnent 404', async () => {
+  const { app, db, user, agent } = await setup();
+  const mine = createAbsence(db, { userId: user.id, start: day(1), end: day(2), reason: 'r', status: 'pending' });
+  const approved = createAbsence(db, { userId: user.id, start: day(10), end: day(11), reason: 'r', status: 'approved' });
+  const strangerId = (await createTestUser(db)).id;
+  const theirs = createAbsence(db, { userId: strangerId, start: day(1), end: day(2), reason: 'r', status: 'pending' });
+  for (const id of [approved, theirs, 99999]) {
+    assert.equal((await declare(agent, {}, `/agent/absences/${id}/annuler`)).status, 404);
+  }
+  assert.equal((await declare(agent, {}, '/agent/absences/abc/annuler')).status, 404);
+  assert.equal(rowsOf(db).length, 3);
+  const res = await declare(agent, {}, `/agent/absences/${mine}/annuler`);
+  assert.equal(res.status, 302);
+  assert.equal(findAbsence(db, mine), undefined);
+  assert.equal(rowsOf(db).length, 2);
+  assert.ok(app);
+});
+
+test('POST sans jeton CSRF : refusé', async () => {
+  const { db, agent } = await setup();
+  const res = await agent.post('/agent/absences').type('form').send({ start_date: day(1), end_date: day(2), reason: 'x' });
+  assert.equal(res.status, 403);
+  assert.equal(rowsOf(db).length, 0);
+});
+
+test('?mois invalide : 200 sur le mois courant ; liens de navigation', async () => {
+  const { agent } = await setup();
+  const res = await agent.get('/agent/absences?mois=abc');
+  assert.equal(res.status, 200);
+  const [year, month] = TODAY.split('-').map(Number);
+  assert.match(res.text, new RegExp(`mois=${monthKey({ year, month }, -1)}`));
+  assert.match(res.text, new RegExp(`mois=${monthKey({ year, month }, 1)}`));
+  assert.match(res.text, new RegExp(`Planning de ${monthLabel({ year, month })}`));
+  assert.match(res.text, /Mois précédent/);
+  assert.match(res.text, /Mois suivant/);
+});
+
+test('planningRows : barre à cheval sur deux mois, chaque ligne couvre tout le mois', () => {
+  const rows = [{ user_id: 1, first_name: 'A', last_name: 'B', rank_name: 'Cadet', start_date: '2027-01-28', end_date: '2027-02-03' }];
+  const jan = planningRows(rows, 2027, 1, '2027-01-29');
+  const feb = planningRows(rows, 2027, 2);
+  const span = (cells) => cells.reduce((n, c) => n + (c.bar ? c.span : 1), 0);
+  assert.equal(jan.days.length, 31);
+  assert.equal(feb.days.length, 28);
+  assert.equal(span(jan.agents[0].cells), 31);
+  assert.equal(span(feb.agents[0].cells), 28);
+  assert.equal(jan.agents[0].cells.at(-1).span, 4);
+  assert.equal(feb.agents[0].cells[0].span, 3);
+  assert.equal(jan.agents[0].cells.at(-1).label, 'Absent du 28/01/2027 au 03/02/2027');
+  assert.ok(jan.days[28].today && !jan.days[27].today);
+  assert.ok(jan.days[1].weekend && jan.days[2].weekend && !jan.days[3].weekend); // 2 et 3 janvier 2027 : samedi, dimanche
+});
+
+test('planningRows : deux absences du même agent, une seule ligne', () => {
+  const base = { user_id: 1, first_name: 'A', last_name: 'B', rank_name: 'Cadet' };
+  const { agents } = planningRows([{ ...base, start_date: '2027-03-02', end_date: '2027-03-03' },
+    { ...base, start_date: '2027-03-10', end_date: '2027-03-31' }], 2027, 3);
+  assert.equal(agents.length, 1);
+  assert.equal(agents[0].cells.reduce((n, c) => n + (c.bar ? c.span : 1), 0), 31);
+  assert.equal(agents[0].cells.filter((c) => c.bar).length, 2);
+});
+
+test('validateAbsence : allowPastStart et exceptId', () => {
+  const db = openDb(':memory:');
+  const u = addUser(db);
+  const id = createAbsence(db, { userId: u, start: '2027-05-10', end: '2027-05-12', reason: 'r', status: 'pending' });
+  const body = { start_date: '2027-05-10', end_date: '2027-05-11', reason: 'Modifiée' };
+  assert.ok(validateAbsence(db, { body, userId: u, today: '2027-05-11' }).errors.start_date);
+  assert.ok(validateAbsence(db, { body, userId: u, today: '2027-05-01' }).errors.end_date);
+  assert.ok(validateAbsence(db, { body, userId: u, today: '2027-05-11', exceptId: id, allowPastStart: true }).data);
+  assert.ok(validateAbsence(db, { body: undefined, userId: u, today: '2027-05-01' }).errors.reason);
   db.close();
 });

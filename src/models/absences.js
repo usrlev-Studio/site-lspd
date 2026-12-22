@@ -1,4 +1,6 @@
 // Absences et congés des agents. Dates au format 'YYYY-MM-DD' (jour calendaire, sans heure).
+import { z } from 'zod';
+
 export const ABSENCE_REASON_MAX = 200;
 export const ABSENCE_MAX_DAYS = 90;
 
@@ -19,6 +21,18 @@ export function parseMonth(raw, today) {
   }
   return { year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) };
 }
+
+export const addDays = (date, n) => new Date(Date.parse(date) + n * DAY_MS).toISOString().slice(0, 10);
+
+// 'YYYY-MM-DD' → 'JJ/MM/AAAA'.
+export const formatDay = (date) => `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`;
+
+// 'YYYY-MM' du mois décalé de `delta` mois.
+export const monthKey = ({ year, month }, delta = 0) =>
+  new Date(Date.UTC(year, month - 1 + delta, 1)).toISOString().slice(0, 7);
+
+const MONTH_LABEL = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+export const monthLabel = ({ year, month }) => MONTH_LABEL.format(new Date(Date.UTC(year, month - 1, 1)));
 
 // Chevauchement avec une absence en attente ou validée du même agent (les refusées ne comptent pas).
 export const hasOverlap = (db, userId, start, end, exceptId = null) =>
@@ -50,12 +64,81 @@ export const listForManagers = (db, today) =>
     WHERE a.status = 'pending' OR a.end_date >= ?
     ORDER BY (a.status = 'pending') DESC, a.start_date, a.id`).all(today);
 
-export const decideAbsence = (db, id, status, deciderId) =>
-  db.prepare('UPDATE absences SET status = ?, decided_by = ?, decided_at = ?, updated_at = ? WHERE id = ?')
-    .run(status, deciderId, Date.now(), Date.now(), id);
+export function decideAbsence(db, id, status, deciderId) {
+  const now = Date.now();
+  return db.prepare('UPDATE absences SET status = ?, decided_by = ?, decided_at = ?, updated_at = ? WHERE id = ?')
+    .run(status, deciderId, now, now, id);
+}
 
 export const updateAbsence = (db, id, { start, end, reason }) =>
   db.prepare('UPDATE absences SET start_date = ?, end_date = ?, reason = ?, updated_at = ? WHERE id = ?')
     .run(start, end, reason, Date.now(), id);
 
 export const deleteAbsence = (db, id) => db.prepare('DELETE FROM absences WHERE id = ?').run(id);
+
+// Cellules du planning : une ligne par agent ayant une absence validée dans le mois. Les jours libres ont une
+// cellule chacun, une absence est une barre (colspan) bornée au mois : chaque ligne couvre exactement les jours
+// du mois. `today` ('YYYY-MM-DD') sert à repérer la colonne du jour.
+export function planningRows(rows, year, month, today = '') {
+  const count = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const first = `${year}-${String(month).padStart(2, '0')}-01`;
+  const last = first.slice(0, 8) + String(count).padStart(2, '0');
+  const days = Array.from({ length: count }, (_, i) => {
+    const dow = new Date(Date.UTC(year, month - 1, i + 1)).getUTCDay();
+    return { day: i + 1, weekend: dow === 0 || dow === 6, today: first.slice(0, 8) + String(i + 1).padStart(2, '0') === today };
+  });
+  const byUser = new Map();
+  for (const r of rows) {
+    if (!byUser.has(r.user_id)) {
+      byUser.set(r.user_id, { first_name: r.first_name, last_name: r.last_name, rank_name: r.rank_name, cells: [], next: 1 });
+    }
+    const agent = byUser.get(r.user_id);
+    const from = r.start_date < first ? 1 : Number(r.start_date.slice(8, 10));
+    const to = r.end_date > last ? count : Number(r.end_date.slice(8, 10));
+    for (; agent.next < from; agent.next += 1) agent.cells.push({ ...days[agent.next - 1], bar: false });
+    agent.cells.push({ bar: true, span: to - from + 1, label: `Absent du ${formatDay(r.start_date)} au ${formatDay(r.end_date)}` });
+    agent.next = to + 1;
+  }
+  const agents = [...byUser.values()].map(({ next, ...agent }) => {
+    for (let d = next; d <= count; d += 1) agent.cells.push({ ...days[d - 1], bar: false });
+    return agent;
+  });
+  return { days, agents };
+}
+
+const isRealDate = (s) => { const t = Date.parse(`${s}T00:00:00Z`); return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === s; };
+const DateField = (label) => z.string(`${label} est invalide.`)
+  .regex(/^\d{4}-\d{2}-\d{2}$/, `${label} est invalide.`).refine(isRealDate, `${label} est invalide.`);
+const AbsenceSchema = z.object({
+  start_date: DateField('La date de début'),
+  end_date: DateField('La date de fin'),
+  // Une seule ligne : espaces repliés.
+  reason: z.string('Le motif est obligatoire.').transform((s) => s.replace(/\s+/g, ' ').trim())
+    .pipe(z.string().min(1, 'Le motif est obligatoire.')
+      .max(ABSENCE_REASON_MAX, `Le motif ne doit pas dépasser ${ABSENCE_REASON_MAX} caractères.`)),
+});
+
+// Validation commune du formulaire d'absence (déclaration agent et édition par un gestionnaire).
+// → { data: { start, end, reason } } ou { errors, values } (values : saisie à ré-afficher).
+export function validateAbsence(db, { body, userId, today, exceptId = null, allowPastStart = false }) {
+  const input = body ?? {};
+  const parsed = AbsenceSchema.safeParse({ start_date: input.start_date, end_date: input.end_date, reason: input.reason ?? '' });
+  const errors = {};
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) errors[issue.path[0]] ??= issue.message;
+  } else {
+    const { start_date: start, end_date: end } = parsed.data;
+    if (!allowPastStart && start < today) errors.start_date = 'La date de début ne peut pas être passée.';
+    if (end < start) errors.end_date = 'La date de fin doit être le même jour ou après la date de début.';
+    else if (daysBetween(start, end) > ABSENCE_MAX_DAYS) {
+      errors.end_date = `Une absence ne peut pas dépasser ${ABSENCE_MAX_DAYS} jours.`;
+    } else if (!errors.start_date && hasOverlap(db, userId, start, end, exceptId)) {
+      errors.end_date = 'Vous avez déjà une absence sur ces dates.';
+    }
+  }
+  if (!Object.keys(errors).length) {
+    return { data: { start: parsed.data.start_date, end: parsed.data.end_date, reason: parsed.data.reason } };
+  }
+  const text = (v) => (typeof v === 'string' ? v : '');
+  return { errors, values: { start_date: text(input.start_date), end_date: text(input.end_date), reason: text(input.reason) } };
+}

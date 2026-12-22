@@ -1,6 +1,10 @@
 import { Router } from 'express';
 import { requireAuth } from '../authz/middleware.js';
 import { canReadPage } from '../authz/permissions.js';
+import { setFlash } from '../auth/flash.js';
+import { ABSENCE_MAX_DAYS, ABSENCE_REASON_MAX, addDays, createAbsence, deleteAbsence, findAbsence, formatDay,
+  listApprovedInRange, listOwnAbsences, monthKey, monthLabel, parseMonth, planningRows, todayParis,
+  validateAbsence } from '../models/absences.js';
 import { announcementPage, latestAnnouncements } from '../models/announcements.js';
 import { findPageBySlug, listPages } from '../models/pages.js';
 import { listRanks } from '../models/ranks.js';
@@ -8,6 +12,25 @@ import { listActiveUsersByRank } from '../models/users.js';
 
 const SLUG = /^[a-z0-9-]{1,90}$/;
 const AGENT_NEWS_COUNT = 4;
+const ID = /^[1-9][0-9]{0,9}$/;
+const UPCOMING_DAYS = 30;
+const STATUS_LABELS = { pending: 'En attente', approved: 'Validée', refused: 'Refusée' };
+
+function renderAbsences(req, res, { values = { start_date: '', end_date: '', reason: '' }, errors = {} } = {}, status = 200) {
+  const { db } = req.app.locals;
+  const today = todayParis();
+  const { year, month } = parseMonth(req.query.mois, today);
+  const prefix = `${year}-${String(month).padStart(2, '0')}`;
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const planning = planningRows(listApprovedInRange(db, `${prefix}-01`, `${prefix}-${lastDay}`), year, month, today);
+  const tomorrow = addDays(today, 1);
+  res.page('agent/absences', { title: 'Absences', planning, monthName: monthLabel({ year, month }),
+    prevMonth: monthKey({ year, month }, -1), nextMonth: monthKey({ year, month }, 1),
+    absentToday: listApprovedInRange(db, today, today),
+    upcoming: listApprovedInRange(db, tomorrow, addDays(today, UPCOMING_DAYS)).filter((a) => a.start_date >= tomorrow),
+    own: listOwnAbsences(db, req.user.id).map((a) => ({ ...a, statusLabel: STATUS_LABELS[a.status] })),
+    values, errors, formatDay, reasonMax: ABSENCE_REASON_MAX, maxDays: ABSENCE_MAX_DAYS }, status);
+}
 
 export function agentRoutes() {
   const router = Router();
@@ -38,6 +61,26 @@ export function agentRoutes() {
       return res.page('errors/404', { title: 'Page introuvable' }, 404);
     }
     return res.page('agent/document', { title: doc.title, doc });
+  });
+  router.get('/agent/absences', requireAuth, (req, res) => renderAbsences(req, res));
+  router.post('/agent/absences', requireAuth, (req, res) => {
+    const { db } = req.app.locals;
+    const result = validateAbsence(db, { body: req.body, userId: req.user.id, today: todayParis() });
+    if (!result.data) return renderAbsences(req, res, result, 400);
+    createAbsence(db, { userId: req.user.id, ...result.data, status: req.user.staff_role === 'founder' ? 'approved' : 'pending' });
+    setFlash(req, 'success', req.user.staff_role === 'founder' ? 'Absence enregistrée.' : 'Demande d\'absence envoyée : elle apparaîtra au planning une fois validée.');
+    return res.redirect('/agent/absences');
+  });
+  // Seule une demande en attente de l'agent peut être annulée ; tout autre cas : même 404.
+  router.post('/agent/absences/:id/annuler', requireAuth, (req, res) => {
+    const { db } = req.app.locals;
+    const absence = ID.test(req.params.id) ? findAbsence(db, Number(req.params.id)) : undefined;
+    if (!absence || absence.user_id !== req.user.id || absence.status !== 'pending') {
+      return res.page('errors/404', { title: 'Page introuvable' }, 404);
+    }
+    deleteAbsence(db, absence.id);
+    setFlash(req, 'success', 'Demande annulée.');
+    return res.redirect('/agent/absences');
   });
   return router;
 }
