@@ -2,12 +2,12 @@
 
 ## Intention
 Remplacer le salon « absences » de Discord. Chaque agent déclare ses absences sur le site ; un gestionnaire les valide.
-Tous les agents voient un planning des absents pour savoir sur qui compter.
+Les gestionnaires des absences voient un planning des absents pour savoir sur qui compter.
 
 ## Objectifs
 - Un agent connecté déclare une absence (début, fin, motif) qui reste **en attente**.
 - Une nouvelle permission **`absences.manage`** (« Gérer les absences ») permet de valider, refuser, modifier et supprimer.
-- Un **planning mensuel par agent** (choix A des maquettes) montre les absences validées à tous les agents connectés.
+- Un **planning mensuel par agent** (choix A des maquettes) montre les absences validées aux seuls détenteurs de `absences.manage` (décision utilisateur du 2026-12-22).
 
 ## Non-objectifs
 - Pas de commentaire de refus, pas de notifications (Discord, e-mail), pas d'heures (journées entières seulement).
@@ -28,7 +28,7 @@ Tous les agents voient un planning des absents pour savoir sur qui compter.
 - **En attente** : visible uniquement par l'auteur et les gestionnaires habilités.
 
 ## Propositions validées par l'utilisateur
-- Pages : « Absences » dans « Mon espace » (planning + déclarer + « Mes absences » avec état) ;
+- Pages : « Absences » dans « Mon espace » : « Mes demandes » (déclarer + suivi) pour tous, onglet « Planning » pour les gestionnaires seulement ;
   « Absences » dans l'administration (en attente en haut avec Valider / Refuser, puis validées modifiables / supprimables).
 - Navigation mois précédent / suivant ; jour courant en bleu.
 - Mobile : le planning devient une liste « Absents aujourd'hui » puis « À venir ».

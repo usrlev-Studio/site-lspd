@@ -141,15 +141,21 @@ async function setup(opts) {
   return { app, db, user, agent };
 }
 
-async function declare(agent, fields, path = '/agent/absences/demandes') {
-  const page = await agent.get('/agent/absences/demandes');
+// Gestionnaire des absences sans accès à l'administration : le planning lui suffit.
+async function plannerOf(app, db) {
+  db.prepare('UPDATE ranks SET permissions = ? WHERE name = ?').run(JSON.stringify(['absences.manage']), 'Lieutenant');
+  return loginAs(app, await createTestUser(db, { rankName: 'Lieutenant' }));
+}
+
+async function declare(agent, fields, path = '/agent/absences') {
+  const page = await agent.get('/agent/absences');
   return agent.post(path).type('form').send({ _csrf: csrfFrom(page), ...fields });
 }
 
 test('anonyme : redirigé vers /connexion', async () => {
   const { app } = makeApp();
-  for (const res of [await request(app).get('/agent/absences'), await request(app).get('/agent/absences/demandes'),
-    await request(app).post('/agent/absences/demandes'),
+  for (const res of [await request(app).get('/agent/absences'), await request(app).get('/agent/absences/planning'),
+    await request(app).post('/agent/absences'),
     await request(app).post('/agent/absences/1/annuler')]) {
     assert.equal(res.status, 302);
     assert.match(res.headers.location, /^\/connexion/);
@@ -160,28 +166,27 @@ test('déclaration valide : en attente, invisible au planning des autres, visibl
   const { app, db, user, agent } = await setup();
   const res = await declare(agent, { start_date: day(1), end_date: day(3), reason: '  Vacances   en famille ' });
   assert.equal(res.status, 302);
-  assert.equal(res.headers.location, '/agent/absences/demandes');
+  assert.equal(res.headers.location, '/agent/absences');
   const [row] = rowsOf(db);
   assert.equal(row.status, 'pending');
   assert.equal(row.user_id, user.id);
   assert.equal(row.reason, 'Vacances en famille');
-  const mine = await agent.get('/agent/absences/demandes');
+  const mine = await agent.get('/agent/absences');
   assert.match(mine.text, /Vacances en famille/);
   assert.match(mine.text, /En attente/);
   assert.match(mine.text, /Annuler/);
-  const other = await loginAs(app, await createTestUser(db));
-  const page = await other.get(`/agent/absences?mois=${day(1).slice(0, 7)}`);
+  const planner = await plannerOf(app, db);
+  const page = await planner.get(`/agent/absences/planning?mois=${day(1).slice(0, 7)}`);
   assert.equal(page.status, 200);
   assert.doesNotMatch(page.text, /Vacances en famille/);
   assert.doesNotMatch(page.text, new RegExp(user.email));
   assert.match(page.text, /Aucune absence validée ce mois-ci/);
 });
 
-test('absence validée : visible au planning d\'un autre agent, sans le motif', async () => {
+test('absence validée : visible au planning d\'un gestionnaire, sans le motif', async () => {
   const { app, db, user } = await setup();
   createAbsence(db, { userId: user.id, start: TODAY, end: day(2), reason: 'Motif très secret', status: 'approved' });
-  const other = await loginAs(app, await createTestUser(db));
-  const res = await other.get('/agent/absences');
+  const res = await (await plannerOf(app, db)).get('/agent/absences/planning');
   assert.equal(res.status, 200);
   assert.match(res.text, /class="planning"/);
   assert.match(res.text, /Test\d+/);
@@ -190,22 +195,27 @@ test('absence validée : visible au planning d\'un autre agent, sans le motif', 
   assert.doesNotMatch(res.text, /Motif très secret/);
 });
 
-test('pages séparées : le planning sans formulaire, les demandes sans planning', async () => {
-  const { db, user, agent } = await setup();
-  createAbsence(db, { userId: user.id, start: day(1), end: day(2), reason: 'Motif perso', status: 'pending' });
-  const planning = await agent.get('/agent/absences');
+test('planning réservé aux gestionnaires : 403 et pas d\'onglet pour un agent', async () => {
+  const { app, db, user, agent } = await setup({ rankName: 'Sergeant II' });
+  createAbsence(db, { userId: user.id, start: TODAY, end: day(2), reason: 'Motif perso', status: 'approved' });
+  const own = await agent.get('/agent/absences');
+  assert.equal(own.status, 200);
+  assert.match(own.text, /Déclarer une absence/);
+  assert.doesNotMatch(own.text, /class="tabs"|absences\/planning|class="planning"|Absents aujourd/);
+  const denied = await agent.get('/agent/absences/planning');
+  assert.equal(denied.status, 403);
+  assert.doesNotMatch(denied.text, /Test\d+<span|Absents aujourd/);
+  const planner = await plannerOf(app, db);
+  const requests = await planner.get('/agent/absences');
+  assert.match(requests.text, /href="\/agent\/absences" aria-current="page">Mes demandes</);
+  assert.match(requests.text, /href="\/agent\/absences\/planning">Planning</);
+  const planning = await planner.get('/agent/absences/planning');
   assert.equal(planning.status, 200);
-  assert.match(planning.text, /href="\/agent\/absences" aria-current="page">Planning</);
-  assert.match(planning.text, /href="\/agent\/absences\/demandes">Mes demandes</);
-  assert.doesNotMatch(planning.text, /Déclarer une absence|Motif perso|action="\/agent\/absences/);
-  const requests = await agent.get('/agent/absences/demandes');
-  assert.equal(requests.status, 200);
-  assert.match(requests.text, /href="\/agent\/absences\/demandes" aria-current="page">Mes demandes</);
-  assert.match(requests.text, /Déclarer une absence/);
-  assert.match(requests.text, /Motif perso/);
-  assert.doesNotMatch(requests.text, /class="planning"|Absents aujourd/);
-  assert.equal((await declare(agent, { start_date: day(1), end_date: day(2), reason: 'x' }, '/agent/absences')).status, 404);
-  assert.equal(rowsOf(db).length, 1);
+  assert.match(planning.text, /href="\/agent\/absences\/planning" aria-current="page">Planning</);
+  assert.match(planning.text, /class="planning"/);
+  assert.doesNotMatch(planning.text, /Déclarer une absence|Motif perso/);
+  const founder = await loginAs(app, await createTestUser(db, { staff_role: 'founder' }));
+  assert.equal((await founder.get('/agent/absences/planning')).status, 200);
 });
 
 test('déclaration invalide : 400 et rien en base', async () => {
@@ -275,29 +285,29 @@ test('annuler : un fondateur annule sa propre absence validée, un agent non', a
   assert.equal(made.status, 302);
   const [row] = rowsOf(founder.db);
   assert.equal(row.status, 'approved');
-  assert.match((await founder.agent.get('/agent/absences/demandes')).text, /Annuler/);
+  assert.match((await founder.agent.get('/agent/absences')).text, /Annuler/);
   assert.equal((await declare(founder.agent, {}, `/agent/absences/${row.id}/annuler`)).status, 302);
   assert.equal(findAbsence(founder.db, row.id), undefined);
   const { db, user, agent } = await setup();
   const own = createAbsence(db, { userId: user.id, start: day(1), end: day(2), reason: 'r', status: 'approved' });
-  assert.doesNotMatch((await agent.get('/agent/absences/demandes')).text, /Annuler/);
+  assert.doesNotMatch((await agent.get('/agent/absences')).text, /Annuler/);
   assert.equal((await declare(agent, {}, `/agent/absences/${own}/annuler`)).status, 404);
   assert.ok(findAbsence(db, own));
 });
 
 test('POST sans jeton CSRF : refusé', async () => {
   const { db, agent } = await setup();
-  const res = await agent.post('/agent/absences/demandes').type('form').send({ start_date: day(1), end_date: day(2), reason: 'x' });
+  const res = await agent.post('/agent/absences').type('form').send({ start_date: day(1), end_date: day(2), reason: 'x' });
   assert.equal(res.status, 403);
   assert.equal(rowsOf(db).length, 0);
 });
 
 test('?mois invalide : 200 sur le mois courant ; liens de navigation', async () => {
-  const { agent } = await setup();
-  const res = await agent.get('/agent/absences?mois=abc');
+  const { app, db } = await setup();
+  const res = await (await plannerOf(app, db)).get('/agent/absences/planning?mois=abc');
   assert.equal(res.status, 200);
   const [year, month] = TODAY.split('-').map(Number);
-  assert.match(res.text, new RegExp(`mois=${monthKey({ year, month }, -1)}`));
+  assert.match(res.text, new RegExp(`/agent/absences/planning\\?mois=${monthKey({ year, month }, -1)}`));
   assert.match(res.text, new RegExp(`mois=${monthKey({ year, month }, 1)}`));
   assert.match(res.text, new RegExp(`Planning de ${monthLabel({ year, month })}`));
   assert.match(res.text, /Mois précédent/);

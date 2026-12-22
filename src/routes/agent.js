@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { requireAuth } from '../authz/middleware.js';
+import { requireAuth, requirePermission } from '../authz/middleware.js';
 import { canReadPage } from '../authz/permissions.js';
 import { setFlash } from '../auth/flash.js';
 import { ABSENCE_MAX_DAYS, ABSENCE_REASON_MAX, addDays, createAbsence, deleteAbsence, findAbsence, formatDay,
@@ -71,17 +71,18 @@ export function agentRoutes() {
     }
     return res.page('agent/document', { title: doc.title, doc });
   });
-  router.get('/agent/absences', requireAuth, renderPlanning);
-  router.get('/agent/absences/demandes', requireAuth, (req, res) => renderRequests(req, res));
-  router.post('/agent/absences/demandes', requireAuth, (req, res) => {
+  router.get('/agent/absences', requireAuth, (req, res) => renderRequests(req, res));
+  // Le planning (qui est absent, quand) est réservé aux gestionnaires des absences.
+  router.get('/agent/absences/planning', requirePermission('absences.manage'), renderPlanning);
+  router.post('/agent/absences', requireAuth, (req, res) => {
     const { db } = req.app.locals;
     const result = validateAbsence(db, { body: req.body, userId: req.user.id, today: todayParis() });
     if (!result.data) return renderRequests(req, res, result, 400);
     const isFounder = req.user.staff_role === 'founder';
     createAbsence(db, { userId: req.user.id, ...result.data, status: isFounder ? 'approved' : 'pending' });
     setFlash(req, 'success', isFounder ? 'Absence enregistrée.'
-      : 'Demande d\'absence envoyée : elle apparaîtra au planning une fois validée.');
-    return res.redirect('/agent/absences/demandes');
+      : 'Demande d\'absence envoyée : elle sera examinée par la hiérarchie.');
+    return res.redirect('/agent/absences');
   });
   // L'agent annule sa demande en attente ; un fondateur (absences validées d'office) peut aussi annuler une validée.
   // Tout autre cas : même 404.
@@ -93,7 +94,7 @@ export function agentRoutes() {
     }
     deleteAbsence(db, absence.id);
     setFlash(req, 'success', 'Demande annulée.');
-    return res.redirect('/agent/absences/demandes');
+    return res.redirect('/agent/absences');
   });
   return router;
 }

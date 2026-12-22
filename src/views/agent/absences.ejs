@@ -6,8 +6,8 @@
   <div class="planning-head">
     <h2 id="planning-heading">Planning de <%= monthName %></h2>
     <p class="planning-nav planning-only">
-      <a href="/agent/absences?mois=<%= prevMonth %>">« Mois précédent</a>
-      <a href="/agent/absences?mois=<%= nextMonth %>">Mois suivant »</a>
+      <a href="/agent/absences/planning?mois=<%= prevMonth %>">« Mois précédent</a>
+      <a href="/agent/absences/planning?mois=<%= nextMonth %>">Mois suivant »</a>
     </p>
   </div>
   <% if (!planning.agents.length) { %>

@@ -5,8 +5,8 @@
 <div class="absence-grid">
 <section class="card form-card" aria-labelledby="declare-heading">
   <h2 id="declare-heading">Déclarer une absence</h2>
-  <p class="muted">Votre demande est examinée par la hiérarchie. Le motif n'est visible que de vous et des responsables, jamais sur le planning. Durée maximale : <%= maxDays %> jours.</p>
-  <form method="post" action="/agent/absences/demandes">
+  <p class="muted">Votre demande est examinée par la hiérarchie. Le motif n'est visible que de vous et des responsables. Durée maximale : <%= maxDays %> jours.</p>
+  <form method="post" action="/agent/absences">
     <input type="hidden" name="_csrf" value="<%= locals.csrfToken %>">
     <label for="start_date">Premier jour d'absence</label>
     <input id="start_date" name="start_date" type="date" required value="<%= values.start_date %>">

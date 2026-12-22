@@ -459,7 +459,7 @@ main.container { flex: 1; padding-top: 2.5rem; padding-bottom: 4rem; }
 .menu-toggle, .menu-button { display: none; }
 .menu-toggle:focus-visible + .menu-button { outline: 3px solid var(--focus); outline-offset: 2px; }
 
-/* Onglets de section (absences : planning / mes demandes). */
+/* Onglets de section (absences : mes demandes / planning des gestionnaires). */
 .tabs { display: flex; gap: 0.25rem; margin: 1rem 0 0; border-bottom: 2px solid var(--line); overflow-x: auto; }
 .tabs a { padding: 0.6rem 1rem; margin-bottom: -2px; border-bottom: 3px solid transparent; color: var(--soft);
   font-weight: 600; text-decoration: none; white-space: nowrap; }

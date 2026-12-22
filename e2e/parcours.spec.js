@@ -168,18 +168,34 @@ test.describe('affichage mobile 390×844', () => {
   });
 });
 
-test.describe('absences : planning et liste mobile', () => {
-  test('tableau sur grand écran, liste « Absents aujourd’hui » sur mobile', async ({ page }) => {
+test.describe('absences : mes demandes pour tous, planning pour les gestionnaires', () => {
+  test('sans permission : pas d\u2019onglet Planning ; gestionnaire : tableau sur grand écran, liste sur mobile', async ({ page }) => {
     const db = openDb(dbFile());
+    let rankId;
     try {
-      const { id } = db.prepare('SELECT id FROM users WHERE email = ?').get(SERGEANT.email);
-      createAbsence(db, { userId: id, start: todayParis(), end: addDays(todayParis(), 2), reason: 'Motif privé e2e', status: 'approved' });
+      const user = db.prepare('SELECT id, rank_id FROM users WHERE email = ?').get(SERGEANT.email);
+      rankId = user.rank_id;
+      createAbsence(db, { userId: user.id, start: todayParis(), end: addDays(todayParis(), 2), reason: 'Motif privé e2e', status: 'approved' });
     } finally {
       db.close();
     }
     await login(page, SERGEANT.email, SERGEANT_NEW_PASSWORD);
     await page.setViewportSize({ width: 1366, height: 800 });
     await page.goto('/agent/absences');
+    await expect(page.getByRole('heading', { name: 'Déclarer une absence' })).toBeVisible();
+    await expect(page.getByText('Motif privé e2e').first()).toBeVisible(); // « Mes absences » : le motif reste visible de l'auteur
+    await expect(page.getByRole('link', { name: 'Planning' })).toHaveCount(0);
+
+    const grant = openDb(dbFile());
+    try {
+      const perms = JSON.parse(grant.prepare('SELECT permissions FROM ranks WHERE id = ?').pluck().get(rankId));
+      grant.prepare('UPDATE ranks SET permissions = ? WHERE id = ?').run(JSON.stringify([...perms, 'absences.manage']), rankId);
+    } finally {
+      grant.close();
+    }
+    await page.reload();
+    await page.getByRole('link', { name: 'Planning' }).click();
+    await expect(page).toHaveURL(/\/agent\/absences\/planning$/);
     await expect(page.locator('table.planning')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Absents aujourd\'hui' })).toBeHidden();
     await page.setViewportSize({ width: 390, height: 844 });
@@ -187,11 +203,6 @@ test.describe('absences : planning et liste mobile', () => {
     await expect(page.getByRole('heading', { name: 'Absents aujourd\'hui' })).toBeVisible();
     await expect(page.locator('.planning-list').getByText('Sam Sergeant').first()).toBeVisible();
     await expect(page.getByText('Motif privé e2e')).toHaveCount(0); // le motif n'apparaît jamais au planning
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await page.getByRole('link', { name: 'Mes demandes' }).click();
-    await expect(page).toHaveURL(/\/agent\/absences\/demandes$/);
-    await expect(page.getByRole('heading', { name: 'Déclarer une absence' })).toBeVisible();
-    await expect(page.getByText('Motif privé e2e').first()).toBeVisible(); // « Mes absences » : le motif reste visible de l'auteur
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 });
