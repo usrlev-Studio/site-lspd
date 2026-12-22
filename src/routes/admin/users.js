@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { setFlash } from '../../auth/flash.js';
 import { destroyUserSessions } from '../../auth/sessions.js';
 import { disableTotp } from '../../auth/totp.js';
+import { toEmail, toLoginId } from '../../auth/login-id.js';
 import { generateTempPassword, hashPassword } from '../../auth/passwords.js';
 import { requirePermission } from '../../authz/middleware.js';
 import { canAssignRank, canManageUser, canSetStaffRole } from '../../authz/permissions.js';
@@ -19,9 +20,9 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // `abort` : au-delà de 254 caractères l'expression régulière n'est pas évaluée (coût quadratique sur une longue chaîne).
 const FormSchema = z.object({
-  email: z.string('L\'adresse email est invalide.').trim().toLowerCase()
-    .max(254, { message: 'L\'adresse email ne doit pas dépasser 254 caractères.', abort: true })
-    .regex(EMAIL_RE, 'L\'adresse email est invalide.'),
+  email: z.string('L\'identifiant est invalide.').trim().min(1, 'L\'identifiant est obligatoire.')
+    .max(254, { message: 'L\'identifiant ne doit pas dépasser 254 caractères.', abort: true })
+    .regex(EMAIL_RE, 'L\'identifiant est invalide.'),
   first_name: z.string('Le prénom est invalide.').trim().min(1, 'Le prénom est obligatoire.')
     .max(40, 'Le prénom ne doit pas dépasser 40 caractères.'),
   last_name: z.string('Le nom est invalide.').trim().min(1, 'Le nom est obligatoire.')
@@ -53,7 +54,7 @@ function readForm(req) {
   const body = req.body ?? {};
   const values = { email: str(body.email), first_name: str(body.first_name), last_name: str(body.last_name),
     badge: str(body.badge), rank_id: str(body.rank_id), staff_role: str(body.staff_role) };
-  const parsed = FormSchema.safeParse(values);
+  const parsed = FormSchema.safeParse({ ...values, email: toEmail(values.email) });
   const errors = {};
   if (!parsed.success) for (const issue of parsed.error.issues) errors[issue.path[0]] ??= issue.message;
   if (requestedRole(body) === 'invalid') errors.staff_role = 'Le rôle staff est invalide.';
@@ -84,7 +85,7 @@ function accountErrors(db, actor, data, { selfId = null, checkRank = true } = {}
     if (!rank || !canAssignRank(actor, rank)) errors.rank_id = RANK_ERROR;
   }
   const byEmail = findUserByEmail(db, data.email);
-  if (byEmail && byEmail.id !== selfId) errors.email = 'Cette adresse email est déjà utilisée.';
+  if (byEmail && byEmail.id !== selfId) errors.email = 'Cet identifiant est déjà utilisé.';
   const byBadge = findUserByBadge(db, data.badge);
   if (byBadge && byBadge.id !== selfId) errors.badge = 'Ce matricule est déjà utilisé.';
   return errors;
@@ -151,7 +152,7 @@ export function userRoutes() {
   router.get('/comptes/:id/modifier', loadManageable, (req, res) => {
     const t = { ...req.managedUser, photo_upload_id: findUserById(req.app.locals.db, req.managedUser.id).photo_upload_id };
     renderForm(req, res, { target: t, action: `/admin/comptes/${t.id}/modifier`,
-      values: { email: t.email, first_name: t.first_name, last_name: t.last_name, badge: t.badge,
+      values: { email: toLoginId(t.email), first_name: t.first_name, last_name: t.last_name, badge: t.badge,
         rank_id: String(t.rank_id), staff_role: t.staff_role ?? '' } });
   });
 

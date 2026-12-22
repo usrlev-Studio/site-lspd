@@ -7,7 +7,7 @@ import { FOUNDER, SERGEANT_NEW_PASSWORD, dbFile } from './env.js';
 
 const ANNOUNCEMENT_TITLE = 'Recrutement ouvert e2e';
 const SECOND_TITLE = 'Fermeture de Vespucci e2e';
-const SERGEANT = { email: 'sergeant@lspd.test', first_name: 'Sam', last_name: 'Sergeant', badge: 'S1' };
+const SERGEANT = { login: 'sergeant', email: 'sergeant@lspd.gov', first_name: 'Sam', last_name: 'Sergeant', badge: 'S1' };
 const state = {}; // données transmises d'un scénario au suivant (exécution séquentielle)
 
 test.describe.configure({ mode: 'serial' });
@@ -25,7 +25,7 @@ test.afterEach(() => {
 
 async function login(page, email, password) {
   await page.goto('/connexion');
-  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Identifiant', { exact: true }).fill(email);
   await page.getByLabel('Mot de passe').fill(password);
   await page.getByRole('button', { name: 'Se connecter' }).click();
 }
@@ -54,7 +54,7 @@ test('Founder : connexion, 2FA, création d\'un Sergeant I, annonce publique ave
   await expect(page.getByRole('link', { name: 'Administration' })).toBeVisible();
 
   await page.goto('/admin/comptes/nouveau');
-  await page.getByLabel('Adresse email').fill(SERGEANT.email);
+  await page.getByLabel('Identifiant de connexion').fill(SERGEANT.login);
   await page.getByLabel('Prénom').fill(SERGEANT.first_name);
   await page.getByLabel('Nom', { exact: true }).fill(SERGEANT.last_name);
   await page.getByLabel('Matricule').fill(SERGEANT.badge);
@@ -116,7 +116,7 @@ test('visiteur : accueil, encart Actualités puis détail d\'une annonce publiqu
 });
 
 test('Sergeant : première connexion, mot de passe changé, hiérarchie, documents, pas de lien Administration', async ({ page }) => {
-  await login(page, SERGEANT.email, state.tempPassword);
+  await login(page, SERGEANT.login, state.tempPassword);
   await expect(page).toHaveURL(/\/compte\/mot-de-passe$/);
   await page.getByLabel('Nouveau mot de passe (12 caractères minimum)').fill(SERGEANT_NEW_PASSWORD);
   await page.getByLabel('Confirmer le nouveau mot de passe').fill(SERGEANT_NEW_PASSWORD);
@@ -154,7 +154,7 @@ test.describe('affichage mobile 390×844', () => {
       expect(await noHorizontalScroll(page), path).toBe(true);
     }
 
-    await login(page, SERGEANT.email, SERGEANT_NEW_PASSWORD);
+    await login(page, SERGEANT.login, SERGEANT_NEW_PASSWORD);
     await expect(page).toHaveURL(/\/agent$/);
     await page.getByText('Menu', { exact: true }).click();
     const nav = page.getByRole('navigation', { name: 'Navigation principale' });
@@ -179,7 +179,7 @@ test.describe('absences : mes demandes pour tous, planning pour les gestionnaire
     } finally {
       db.close();
     }
-    await login(page, SERGEANT.email, SERGEANT_NEW_PASSWORD);
+    await login(page, SERGEANT.login, SERGEANT_NEW_PASSWORD);
     await page.setViewportSize({ width: 1366, height: 800 });
     await page.goto('/agent/absences');
     await expect(page.getByRole('heading', { name: 'Déclarer une absence' })).toBeVisible();

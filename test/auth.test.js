@@ -58,6 +58,25 @@ test('la session en base ne contient que le hash SHA-256 du jeton', async () => 
   assert.match(row.id_hash, /^[0-9a-f]{64}$/);
 });
 
+test('identifiant seul : @lspd.gov ajouté, casse et espaces ignorés ; adresse complète acceptée', async () => {
+  const { app, db } = makeApp();
+  const u = await createTestUser(db);
+  db.prepare('UPDATE users SET email = ? WHERE id = ?').run('h.ross@lspd.gov', u.id);
+  const page = await request(app).get('/connexion');
+  assert.match(page.text, /<label for="email">Identifiant<\/label>/);
+  assert.match(page.text, /class="input-suffix-text">@lspd\.gov</);
+  for (const id of ['h.ross', ' H.Ross ', 'h.ross@lspd.gov', 'H.ROSS@LSPD.GOV']) {
+    const res = await tryLogin(app, id, u.password);
+    assert.equal(res.status, 302, id);
+    assert.equal(res.headers.location, '/agent');
+  }
+  const wrong = await tryLogin(app, 'h.ros', u.password);
+  assert.equal(wrong.status, 401);
+  assert.match(wrong.text, new RegExp(MSG));
+  assert.match(wrong.text, /value="h\.ros"/);
+  assert.equal((await tryLogin(app, 'h.ross@lspd.test', u.password)).status, 401);
+});
+
 test('mauvais mot de passe et email inconnu : même message et même statut', async () => {
   const { app, db } = makeApp();
   const u = await createTestUser(db);

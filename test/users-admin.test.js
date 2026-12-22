@@ -86,6 +86,24 @@ test('créer un compte : mot de passe temporaire affiché une fois, must_change_
   assert.doesNotMatch((await agent.get('/admin/comptes')).text, new RegExp(shown));
 });
 
+test('identifiant seul : complété en @lspd.gov, en minuscules ; le formulaire de modification ne montre que l\'identifiant', async () => {
+  const { app, db, config } = makeApp();
+  grantUsers(db, 'Sergeant I');
+  const { agent } = await actor(app, db, config, { rankName: 'Sergeant I' });
+  const url = '/admin/comptes/nouveau';
+  const form = await agent.get(url);
+  assert.match(form.text, /<label for="email">Identifiant de connexion<\/label>/);
+  assert.match(form.text, /class="input-suffix-text">@lspd\.gov</);
+  assert.equal((await post(agent, url, url, newFields(db, { email: ' J.Doe ' }))).status, 200);
+  const row = findUserByEmail(db, 'j.doe@lspd.gov');
+  assert.ok(row);
+  const edit = await agent.get(`/admin/comptes/${row.id}/modifier`);
+  assert.match(edit.text, /name="email"[^>]*value="j\.doe"/s);
+  const dup = await post(agent, url, url, newFields(db, { email: 'j.doe@LSPD.gov', badge: 'N-101' }));
+  assert.equal(dup.status, 400);
+  assert.match(dup.text, /Cet identifiant est déjà utilisé/);
+});
+
 test('créer : grade ≥ au sien → 400 ; email en double (casse différente) → 400 ; email invalide → 400 ; matricule en double → 400', async () => {
   const { app, db, config } = makeApp();
   grantUsers(db, 'Sergeant I');
@@ -100,9 +118,11 @@ test('créer : grade ≥ au sien → 400 ; email en double (casse différente) �
   const dup = await post(agent, url, url, newFields(db, { email: existing.email.toUpperCase() }));
   assert.equal(dup.status, 400);
   assert.match(dup.text, /déjà/);
-  const bad = await post(agent, url, url, newFields(db, { email: 'pas-un-email' }));
-  assert.equal(bad.status, 400);
-  assert.match(bad.text, /email/i);
+  for (const email of ['h ross', 'x@', '@lspd.gov']) {
+    const bad = await post(agent, url, url, newFields(db, { email }));
+    assert.equal(bad.status, 400, email);
+    assert.match(bad.text, /identifiant est invalide/);
+  }
   const badge = await post(agent, url, url, newFields(db, { badge: findUserById(db, existing.id).badge }));
   assert.equal(badge.status, 400);
   const badBadge = await post(agent, url, url, newFields(db, { badge: 'a b!' }));
@@ -303,7 +323,7 @@ test('modifier l\'email : accepté (minuscules, audit, sessions coupées) ; doub
   const dup = await post(agent, edit, edit, { ...base, email: other.email.toUpperCase() });
   assert.equal(dup.status, 400);
   assert.match(dup.text, /déjà/);
-  assert.equal((await post(agent, edit, edit, { ...base, email: 'nope' })).status, 400);
+  assert.equal((await post(agent, edit, edit, { ...base, email: 'no pe' })).status, 400);
   assert.equal((await tAgent.get('/agent')).status, 200);
   const ok = await post(agent, edit, edit, { ...base, email: '  Nouveau.Mail@LSPD.test ' });
   assert.equal(ok.status, 302);

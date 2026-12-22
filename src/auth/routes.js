@@ -5,6 +5,7 @@ import { startSession, destroySession } from './sessions.js';
 import { verifySecondFactor } from './totp.js';
 import { findUserByEmail, findUserById, loadSessionUser } from '../models/users.js';
 import { setFlash } from './flash.js';
+import { toEmail } from './login-id.js';
 import { logAudit } from '../models/audit.js';
 import { suggest2fa } from '../authz/middleware.js';
 
@@ -50,11 +51,11 @@ export function authRoutes({ loginLimiter, twoFactorLimiter, pageLimiter }) {
   router.post('/connexion', loginLimiter, async (req, res, next) => {
     try {
       const { db } = req.app.locals;
-      const email = req.body?.email;
-      const user = await checkCredentials(db, email, req.body?.password, req.ip);
+      const typed = req.body?.email;
+      const user = await checkCredentials(db, toEmail(typed), req.body?.password, req.ip);
       if (!user) {
         return res.page('auth/login', { title: 'Connexion', error: GENERIC_ERROR,
-          email: typeof email === 'string' ? email.slice(0, MAX_EMAIL) : '' }, 401);
+          email: typeof typed === 'string' ? typed.slice(0, MAX_EMAIL) : '' }, 401);
       }
       const sessionUser = loadSessionUser(db, user.id);
       const needs2fa = sessionUser.totp_enabled;
