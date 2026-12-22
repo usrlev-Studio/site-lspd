@@ -11,5 +11,23 @@
       "Double authentification : l'activation se fait en deux étapes, dans une fenêtre. Si vous choisissez de ne pas l'activer, elle ne vous est plus redemandée à chaque connexion.",
       "Administration : les permissions des grades sont en français, avec une phrase qui explique ce que chacune permet."
     ]
+  },
+  {
+    "id": "2026-12-23-2",
+    "date": "2026-12-23",
+    "title": "Sécurité et rapidité du site",
+    "items": [
+      "Double authentification : l'activer ferme maintenant vos autres sessions ouvertes.",
+      "Navigateur : le site bloque l'accès à la caméra, au micro, à la localisation, au paiement et à l'USB.",
+      "Annonces et documents : leur mise en forme est gardée en mémoire, ils s'ouvrent plus vite.",
+      "Logo, images de l'accueil et police : votre navigateur les garde plus longtemps, les pages se chargent plus vite.",
+      "Images des annonces : elles se chargent seulement quand vous faites défiler jusqu'à elles.",
+      "Pages compressées pour un chargement plus rapide.",
+      "Protection contre les robots et la copie du site (HTTrack et outils similaires).",
+      "Connexions par VPN hors d'Europe bloquées.",
+      "La liste des inscrits n'est visible qu'après connexion.",
+      "Protection contre les injections SQL (vol de la base et des mots de passe) et contre les accès sans mot de passe.",
+      "L'adresse IP du serveur est masquée : impossible de la retrouver pour attaquer le site."
+    ]
   }
 ]
