@@ -11,6 +11,9 @@
       icon: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm-6 9a6 6 0 0 1 12 0m1-9h5m-2.5-2.5v5' },
     { perm: 'ranks.manage', href: '/admin/grades', label: 'Grades', hint: 'Hiérarchie et permissions des grades.',
       icon: 'M6 14l6-5 6 5M6 19l6-5 6 5M6 9l6-5 6 5' },
+    { perm: 'absences.manage', href: '/admin/absences', label: 'Absences',
+      hint: pendingAbsences ? `${pendingAbsences} demande${pendingAbsences > 1 ? 's' : ''} en attente.` : 'Aucune demande en attente.',
+      icon: 'M5 5h14v15H5V5Zm0 5h14M9 3v4m6-4v4m-6 9 2 2 4-4' },
     { perm: 'audit.view', href: '/admin/journal', label: 'Journal', hint: 'Historique des actions sensibles.',
       icon: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-13v4l3 2' },
   ].filter((s) => can(s.perm));

@@ -485,6 +485,11 @@ main.container { flex: 1; padding-top: 2.5rem; padding-bottom: 4rem; }
 .absence-pending::before { background: var(--accent); }
 .absence-approved::before { background: var(--ok); }
 .absence-refused::before { background: var(--red); }
+/* Gestion des absences (administration) : lignes basées sur .announcement-row. */
+.absence-row > div:first-child { min-width: 0; }
+.absence-row p { margin: 0.25rem 0 0; overflow-wrap: anywhere; }
+.absence-row .announcement-title { margin-bottom: 0.25rem; }
+.absence-section { margin-top: 2rem; }
 
 @media (max-width: 1080px) {
   .brand-name { font-size: 1.2rem; }

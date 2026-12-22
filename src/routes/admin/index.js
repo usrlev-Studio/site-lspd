@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { requirePermission } from '../../authz/middleware.js';
 import { hasPermission } from '../../authz/permissions.js';
 import { actionLabel, latestAudit } from '../../models/audit.js';
+import { absenceRoutes, pendingCount } from './absences.js';
 import { announcementRoutes } from './announcements.js';
 import { auditRoutes } from './audit.js';
 import { defconRoutes } from './defcon.js';
@@ -23,7 +24,8 @@ export function adminRoutes() {
     // Le journal n'est montré qu'avec audit.view, et avec les mêmes règles que /admin/journal.
     const journal = hasPermission(req.user, 'audit.view')
       ? latestAudit(db, DASHBOARD_AUDIT_COUNT, { includeFounderCreate: req.user.staff_role === 'founder' }) : null;
-    res.page('admin/dashboard', { title: 'Administration', wide: true, stats, journal, actionLabel });
+    const pendingAbsences = hasPermission(req.user, 'absences.manage') ? pendingCount(db, req.user) : null;
+    res.page('admin/dashboard', { title: 'Administration', wide: true, stats, journal, actionLabel, pendingAbsences });
   });
   router.use('/admin', announcementRoutes());
   router.use('/admin', pageRoutes());
@@ -31,5 +33,6 @@ export function adminRoutes() {
   router.use('/admin', rankRoutes());
   router.use('/admin', auditRoutes());
   router.use('/admin', defconRoutes());
+  router.use('/admin', absenceRoutes());
   return router;
 }
