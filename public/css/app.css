@@ -426,6 +426,8 @@ main.container { flex: 1; padding-top: 2.5rem; padding-bottom: 4rem; }
 .announcement-row { display: flex; justify-content: space-between; gap: 1rem; align-items: center; margin-top: 0.75rem; }
 .announcement-row .announcement-title { font-size: 1.2rem; margin-top: 0.4rem; }
 .row-actions { display: flex; gap: 1rem; align-items: center; white-space: nowrap; }
+.row-actions .inline-form { display: flex; align-items: center; }
+.row-actions .button { margin-top: 0; }
 .preview { margin-top: 1.5rem; }
 .audit-card { overflow-x: auto; padding: 0.5rem 0; }
 .audit-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
@@ -543,9 +545,12 @@ main.container { flex: 1; padding-top: 2.5rem; padding-bottom: 4rem; }
   .agent-hero-inner { flex-direction: column; align-items: stretch; }
   .agent-card { width: auto; max-width: 420px; }
   .admin-stats div { flex: 1; min-width: 0; }
-  .planning { display: none; }
+  .planning, .planning-only { display: none; }
   .planning-list { display: block; }
+  .planning-list h3:first-child { margin-top: 0; }
+  .planning-head { margin-bottom: 0.75rem; }
   .absence-grid { grid-template-columns: 1fr; }
+  .absence-grid > .card { padding: 1.25rem; }
 }
 
 @media (max-width: 520px) {

@@ -16,6 +16,9 @@ const ID = /^[1-9][0-9]{0,9}$/;
 const UPCOMING_DAYS = 30;
 const STATUS_LABELS = { pending: 'En attente', approved: 'Validée', refused: 'Refusée' };
 
+// Annulation par l'agent : sa demande en attente ; un fondateur peut aussi annuler une absence validée d'office.
+const canCancel = (user, absence) => absence.status === 'pending' || (absence.status === 'approved' && user.staff_role === 'founder');
+
 function renderAbsences(req, res, { values = { start_date: '', end_date: '', reason: '' }, errors = {} } = {}, status = 200) {
   const { db } = req.app.locals;
   const today = todayParis();
@@ -28,7 +31,7 @@ function renderAbsences(req, res, { values = { start_date: '', end_date: '', rea
     prevMonth: monthKey({ year, month }, -1), nextMonth: monthKey({ year, month }, 1),
     absentToday: listApprovedInRange(db, today, today),
     upcoming: listApprovedInRange(db, tomorrow, addDays(today, UPCOMING_DAYS)).filter((a) => a.start_date >= tomorrow),
-    own: listOwnAbsences(db, req.user.id).map((a) => ({ ...a, statusLabel: STATUS_LABELS[a.status] })),
+    own: listOwnAbsences(db, req.user.id).map((a) => ({ ...a, statusLabel: STATUS_LABELS[a.status], cancellable: canCancel(req.user, a) })),
     values, errors, formatDay, reasonMax: ABSENCE_REASON_MAX, maxDays: ABSENCE_MAX_DAYS }, status);
 }
 
@@ -67,15 +70,18 @@ export function agentRoutes() {
     const { db } = req.app.locals;
     const result = validateAbsence(db, { body: req.body, userId: req.user.id, today: todayParis() });
     if (!result.data) return renderAbsences(req, res, result, 400);
-    createAbsence(db, { userId: req.user.id, ...result.data, status: req.user.staff_role === 'founder' ? 'approved' : 'pending' });
-    setFlash(req, 'success', req.user.staff_role === 'founder' ? 'Absence enregistrée.' : 'Demande d\'absence envoyée : elle apparaîtra au planning une fois validée.');
+    const isFounder = req.user.staff_role === 'founder';
+    createAbsence(db, { userId: req.user.id, ...result.data, status: isFounder ? 'approved' : 'pending' });
+    setFlash(req, 'success', isFounder ? 'Absence enregistrée.'
+      : 'Demande d\'absence envoyée : elle apparaîtra au planning une fois validée.');
     return res.redirect('/agent/absences');
   });
-  // Seule une demande en attente de l'agent peut être annulée ; tout autre cas : même 404.
+  // L'agent annule sa demande en attente ; un fondateur (absences validées d'office) peut aussi annuler une validée.
+  // Tout autre cas : même 404.
   router.post('/agent/absences/:id/annuler', requireAuth, (req, res) => {
     const { db } = req.app.locals;
     const absence = ID.test(req.params.id) ? findAbsence(db, Number(req.params.id)) : undefined;
-    if (!absence || absence.user_id !== req.user.id || absence.status !== 'pending') {
+    if (!absence || absence.user_id !== req.user.id || !canCancel(req.user, absence)) {
       return res.page('errors/404', { title: 'Page introuvable' }, 404);
     }
     deleteAbsence(db, absence.id);

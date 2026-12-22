@@ -4,13 +4,13 @@
 <section class="card absence-planning" aria-labelledby="planning-heading">
   <div class="planning-head">
     <h2 id="planning-heading">Planning de <%= monthName %></h2>
-    <p class="planning-nav">
+    <p class="planning-nav planning-only">
       <a href="/agent/absences?mois=<%= prevMonth %>">« Mois précédent</a>
       <a href="/agent/absences?mois=<%= nextMonth %>">Mois suivant »</a>
     </p>
   </div>
   <% if (!planning.agents.length) { %>
-    <p class="muted">Aucune absence validée ce mois-ci.</p>
+    <p class="muted planning-only">Aucune absence validée ce mois-ci.</p>
   <% } else { %>
     <table class="planning">
       <caption class="visually-hidden">Absences validées de <%= monthName %></caption>
@@ -18,7 +18,7 @@
         <tr>
           <th scope="col" class="planning-agent">Agent</th>
           <% planning.days.forEach((d) => { %>
-            <th scope="col" class="<%= d.weekend ? 'is-weekend ' : '' %><%= d.today ? 'is-today' : '' %>"><%= d.day %></th>
+            <th scope="col" class="<%= d.weekend ? 'is-weekend ' : '' %><%= d.today ? 'is-today' : '' %>"<%- d.today ? ' aria-current="date"' : '' %>><%= d.day %></th>
           <% }) %>
         </tr>
       </thead>
@@ -66,7 +66,7 @@
 </section>
 
 <div class="absence-grid">
-<section class="card form-card absence-form" aria-labelledby="declare-heading">
+<section class="card form-card" aria-labelledby="declare-heading">
   <h2 id="declare-heading">Déclarer une absence</h2>
   <p class="muted">Votre demande est examinée par la hiérarchie. Le motif n'est visible que de vous et des responsables, jamais sur le planning. Durée maximale : <%= maxDays %> jours.</p>
   <form method="post" action="/agent/absences">
@@ -99,7 +99,7 @@
           <span class="panel-title">Du <%= formatDay(a.start_date) %> au <%= formatDay(a.end_date) %>
             <span class="badge mono absence-<%= a.status %>"><%= a.statusLabel %></span></span>
           <span class="muted"><%= a.reason %></span>
-          <% if (a.status === 'pending') { %>
+          <% if (a.cancellable) { %>
             <form class="inline-form" method="post" action="/agent/absences/<%= a.id %>/annuler">
               <input type="hidden" name="_csrf" value="<%= locals.csrfToken %>">
               <button type="submit" class="link-button">Annuler</button>

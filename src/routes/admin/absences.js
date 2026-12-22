@@ -27,7 +27,7 @@ function loadManaged(db, actor, rawId) {
   return owner && canManageUser(actor, owner) ? { absence, owner } : undefined;
 }
 
-function renderForm(req, res, { absence, owner, values, errors = {} }, status = 200) {
+function renderForm(res, { absence, owner, values, errors = {} }, status = 200) {
   res.page('admin/absences/form', { title: 'Modifier l\'absence', absence, owner, values, errors, reasonMax: ABSENCE_REASON_MAX,
     maxDays: ABSENCE_MAX_DAYS }, status);
 }
@@ -65,7 +65,7 @@ export function absenceRoutes() {
     const found = loadManaged(req.app.locals.db, req.user, req.params.id);
     if (!found) return res.page('errors/404', NOT_FOUND, 404);
     const { absence } = found;
-    return renderForm(req, res, { ...found, values: { start_date: absence.start_date, end_date: absence.end_date, reason: absence.reason } });
+    return renderForm(res, { ...found, values: { start_date: absence.start_date, end_date: absence.end_date, reason: absence.reason } });
   });
 
   // Mêmes règles que la déclaration, sauf « début passé ». Tout est synchrone : validation et écriture dans la transaction.
@@ -75,7 +75,7 @@ export function absenceRoutes() {
       const found = loadManaged(db, req.user, req.params.id);
       if (!found) return { gone: true };
       const result = validateAbsence(db, { body: req.body, userId: found.absence.user_id, today: todayParis(),
-        exceptId: found.absence.id, allowPastStart: true });
+        exceptId: found.absence.id, allowPastStart: true, own: false });
       if (!result.data) return { ...found, ...result };
       updateAbsence(db, found.absence.id, result.data);
       logAudit(db, { actorId: req.user.id, action: 'absence.update', target: `absence:${found.absence.id}`,
@@ -83,7 +83,7 @@ export function absenceRoutes() {
       return { done: true };
     })();
     if (outcome.gone) return res.page('errors/404', NOT_FOUND, 404);
-    if (!outcome.done) return renderForm(req, res, outcome, 400);
+    if (!outcome.done) return renderForm(res, outcome, 400);
     setFlash(req, 'success', 'Absence modifiée.');
     return res.redirect('/admin/absences');
   });

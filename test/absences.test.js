@@ -106,6 +106,7 @@ test('listApprovedInRange : approuvées, agents actifs, chevauchement, tri', () 
   assert.equal(rows[0].rank_name, 'Captain');
   assert.ok(rows[0].rank_position > rows[1].rank_position);
   assert.ok('first_name' in rows[0] && 'last_name' in rows[0] && 'badge' in rows[0]);
+  assert.ok(rows.every((r) => !('reason' in r)));
   db.close();
 });
 
@@ -120,6 +121,9 @@ test('listForManagers : pending toujours, le reste tant que non terminé', () =>
   const ids = listForManagers(db, '2026-12-22').map((r) => r.id);
   assert.ok(ids.includes(oldPending) && ids.includes(current) && ids.includes(future));
   assert.ok(!ids.includes(oldApproved));
+  const gone = addUser(db, { active: 0 });
+  const ghost = createAbsence(db, { userId: gone, start: '2027-01-01', end: '2027-01-02', reason: 'r', status: 'pending' });
+  assert.ok(!listForManagers(db, '2026-12-22').some((r) => r.id === ghost));
   const row = listForManagers(db, '2026-12-22')[0];
   assert.ok('staff_role' in row && 'rank_position' in row && 'user_id' in row);
   db.close();
@@ -197,6 +201,7 @@ test('déclaration invalide : 400 et rien en base', async () => {
     { start_date: '2026-02-30', end_date: '2026-03-02', reason: 'Date impossible' },
     { start_date: '2027-13-01', end_date: '2027-13-02', reason: 'Mois impossible' },
     { start_date: 'demain', end_date: day(2), reason: 'Format' },
+    { start_date: day(366), end_date: day(367), reason: 'Trop loin' },
   ];
   for (const fields of cases) {
     const res = await declare(agent, fields);
@@ -206,6 +211,10 @@ test('déclaration invalide : 400 et rien en base', async () => {
   assert.equal(rowsOf(db).length, 0);
   const ok = await declare(agent, { start_date: day(1), end_date: day(90), reason: '90 jours pile' });
   assert.equal(ok.status, 302);
+  const far = await declare(agent, { start_date: day(366), end_date: day(367), reason: 'Trop loin' });
+  assert.match(far.text, /dans les 12 prochains mois/);
+  const edge = await declare(agent, { start_date: day(365), end_date: day(365), reason: 'Limite' });
+  assert.equal(edge.status, 302);
 });
 
 test('déclaration : chevauchement refusé, saisie conservée', async () => {
@@ -225,7 +234,7 @@ test('fondateur : validée directement', async () => {
 });
 
 test('annuler : la sienne en attente est supprimée, les autres cas donnent 404', async () => {
-  const { app, db, user, agent } = await setup();
+  const { db, user, agent } = await setup();
   const mine = createAbsence(db, { userId: user.id, start: day(1), end: day(2), reason: 'r', status: 'pending' });
   const approved = createAbsence(db, { userId: user.id, start: day(10), end: day(11), reason: 'r', status: 'approved' });
   const strangerId = (await createTestUser(db)).id;
@@ -239,7 +248,22 @@ test('annuler : la sienne en attente est supprimée, les autres cas donnent 404'
   assert.equal(res.status, 302);
   assert.equal(findAbsence(db, mine), undefined);
   assert.equal(rowsOf(db).length, 2);
-  assert.ok(app);
+});
+
+test('annuler : un fondateur annule sa propre absence validée, un agent non', async () => {
+  const founder = await setup({ staff_role: 'founder' });
+  const made = await declare(founder.agent, { start_date: day(1), end_date: day(2), reason: 'Erreur' });
+  assert.equal(made.status, 302);
+  const [row] = rowsOf(founder.db);
+  assert.equal(row.status, 'approved');
+  assert.match((await founder.agent.get('/agent/absences')).text, /Annuler/);
+  assert.equal((await declare(founder.agent, {}, `/agent/absences/${row.id}/annuler`)).status, 302);
+  assert.equal(findAbsence(founder.db, row.id), undefined);
+  const { db, user, agent } = await setup();
+  const own = createAbsence(db, { userId: user.id, start: day(1), end: day(2), reason: 'r', status: 'approved' });
+  assert.doesNotMatch((await agent.get('/agent/absences')).text, /Annuler/);
+  assert.equal((await declare(agent, {}, `/agent/absences/${own}/annuler`)).status, 404);
+  assert.ok(findAbsence(db, own));
 });
 
 test('POST sans jeton CSRF : refusé', async () => {
@@ -424,13 +448,19 @@ test('gestion : modifier accepte un début passé, exclut l\'absence elle-même 
   const bad = await adminPost(agent, `/admin/absences/${id}/modifier`,
     { start_date: day(-4), end_date: day(11), reason: 'x' }, `/admin/absences/${id}/modifier`);
   assert.equal(bad.status, 400);
-  assert.match(bad.text, /Vous avez déjà une absence sur ces dates\./);
+  assert.match(bad.text, /Une autre absence de cet agent couvre déjà ces dates\./);
+  assert.doesNotMatch(bad.text, /Vous avez déjà/);
   assert.equal(findAbsence(db, id).end_date, day(3));
   assert.equal(audits(db).length, 1);
   // fin avant début : 400
   const inv = await adminPost(agent, `/admin/absences/${id}/modifier`,
     { start_date: day(5), end_date: day(4), reason: 'x' }, `/admin/absences/${id}/modifier`);
   assert.equal(inv.status, 400);
+  // début à plus de 12 mois : 400 aussi côté gestion
+  const far = await adminPost(agent, `/admin/absences/${id}/modifier`,
+    { start_date: day(366), end_date: day(367), reason: 'x' }, `/admin/absences/${id}/modifier`);
+  assert.equal(far.status, 400);
+  assert.match(far.text, /12 prochains mois/);
 });
 
 test('gestion : supprimer', async () => {

@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 export const ABSENCE_REASON_MAX = 200;
 export const ABSENCE_MAX_DAYS = 90;
+const ABSENCE_MAX_AHEAD_DAYS = 365;
 
 const PARIS_DATE = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' });
 const DAY_MS = 86_400_000;
@@ -52,16 +53,17 @@ export const listOwnAbsences = (db, userId) =>
 
 // Absences validées qui touchent [from, to], pour le planning (agents actifs uniquement).
 export const listApprovedInRange = (db, from, to) =>
-  db.prepare(`SELECT a.*, u.first_name, u.last_name, u.badge, r.name AS rank_name, r.position AS rank_position
+  db.prepare(`SELECT a.user_id, a.start_date, a.end_date, u.first_name, u.last_name, u.badge,
+      r.name AS rank_name, r.position AS rank_position
     FROM absences a JOIN users u ON u.id = a.user_id JOIN ranks r ON r.id = u.rank_id
     WHERE a.status = 'approved' AND u.active = 1 AND a.start_date <= ? AND a.end_date >= ?
     ORDER BY r.position DESC, u.last_name, u.first_name, a.start_date`).all(to, from);
 
-// Vue de gestion : demandes en attente (toutes dates) et décisions dont la fin n'est pas passée.
+// Vue de gestion : demandes en attente (toutes dates) et décisions dont la fin n'est pas passée (agents actifs).
 export const listForManagers = (db, today) =>
   db.prepare(`SELECT a.*, u.first_name, u.last_name, u.badge, u.staff_role, r.name AS rank_name, r.position AS rank_position
     FROM absences a JOIN users u ON u.id = a.user_id JOIN ranks r ON r.id = u.rank_id
-    WHERE a.status = 'pending' OR a.end_date >= ?
+    WHERE u.active = 1 AND (a.status = 'pending' OR a.end_date >= ?)
     ORDER BY (a.status = 'pending') DESC, a.start_date, a.id`).all(today);
 
 export function decideAbsence(db, id, status, deciderId) {
@@ -119,8 +121,10 @@ const AbsenceSchema = z.object({
 });
 
 // Validation commune du formulaire d'absence (déclaration agent et édition par un gestionnaire).
+// `own` : formulaire rempli par l'agent lui-même (message de chevauchement à la 2e personne). Le début doit tomber
+// dans les ABSENCE_MAX_AHEAD_DAYS jours à venir (agent comme gestionnaire).
 // → { data: { start, end, reason } } ou { errors, values } (values : saisie à ré-afficher).
-export function validateAbsence(db, { body, userId, today, exceptId = null, allowPastStart = false }) {
+export function validateAbsence(db, { body, userId, today, exceptId = null, allowPastStart = false, own = true }) {
   const input = body ?? {};
   const parsed = AbsenceSchema.safeParse({ start_date: input.start_date, end_date: input.end_date, reason: input.reason ?? '' });
   const errors = {};
@@ -129,11 +133,12 @@ export function validateAbsence(db, { body, userId, today, exceptId = null, allo
   } else {
     const { start_date: start, end_date: end } = parsed.data;
     if (!allowPastStart && start < today) errors.start_date = 'La date de début ne peut pas être passée.';
+    else if (start > addDays(today, ABSENCE_MAX_AHEAD_DAYS)) errors.start_date = 'La date de début doit être dans les 12 prochains mois.';
     if (end < start) errors.end_date = 'La date de fin doit être le même jour ou après la date de début.';
     else if (daysBetween(start, end) > ABSENCE_MAX_DAYS) {
       errors.end_date = `Une absence ne peut pas dépasser ${ABSENCE_MAX_DAYS} jours.`;
     } else if (!errors.start_date && hasOverlap(db, userId, start, end, exceptId)) {
-      errors.end_date = 'Vous avez déjà une absence sur ces dates.';
+      errors.end_date = own ? 'Vous avez déjà une absence sur ces dates.' : 'Une autre absence de cet agent couvre déjà ces dates.';
     }
   }
   if (!Object.keys(errors).length) {
