@@ -1,7 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { generateSync } from 'otplib';
 import sharp from 'sharp';
-import { FOUNDER, SERGEANT_NEW_PASSWORD } from './env.js';
+import { openDb } from '../src/db/index.js';
+import { addDays, createAbsence, todayParis } from '../src/models/absences.js';
+import { FOUNDER, SERGEANT_NEW_PASSWORD, dbFile } from './env.js';
 
 const ANNOUNCEMENT_TITLE = 'Recrutement ouvert e2e';
 const SECOND_TITLE = 'Fermeture de Vespucci e2e';
@@ -163,5 +165,28 @@ test.describe('affichage mobile 390×844', () => {
       await page.goto(path);
       expect(await noHorizontalScroll(page), path).toBe(true);
     }
+  });
+});
+
+test.describe('absences : planning et liste mobile', () => {
+  test('tableau sur grand écran, liste « Absents aujourd’hui » sur mobile', async ({ page }) => {
+    const db = openDb(dbFile());
+    try {
+      const { id } = db.prepare('SELECT id FROM users WHERE email = ?').get(SERGEANT.email);
+      createAbsence(db, { userId: id, start: todayParis(), end: addDays(todayParis(), 2), reason: 'Motif privé e2e', status: 'approved' });
+    } finally {
+      db.close();
+    }
+    await login(page, SERGEANT.email, SERGEANT_NEW_PASSWORD);
+    await page.setViewportSize({ width: 1366, height: 800 });
+    await page.goto('/agent/absences');
+    await expect(page.locator('table.planning')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Absents aujourd\'hui' })).toBeHidden();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.locator('table.planning')).toBeHidden();
+    await expect(page.getByRole('heading', { name: 'Absents aujourd\'hui' })).toBeVisible();
+    await expect(page.locator('.planning-list').getByText('Sam Sergeant').first()).toBeVisible();
+    await expect(page.getByText('Motif privé e2e').first()).toBeVisible(); // « Mes absences » : le motif reste visible de l'auteur
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 });

@@ -65,7 +65,8 @@
   </div>
 </section>
 
-<section class="card form-card wide absence-form" aria-labelledby="declare-heading">
+<div class="absence-grid">
+<section class="card form-card absence-form" aria-labelledby="declare-heading">
   <h2 id="declare-heading">Déclarer une absence</h2>
   <p class="muted">Votre demande est examinée par la hiérarchie. Le motif n'est visible que de vous et des responsables, jamais sur le planning. Durée maximale : <%= maxDays %> jours.</p>
   <form method="post" action="/agent/absences">
@@ -109,3 +110,4 @@
     </ul>
   <% } %>
 </section>
+</div>

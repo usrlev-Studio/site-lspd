@@ -457,6 +457,35 @@ main.container { flex: 1; padding-top: 2.5rem; padding-bottom: 4rem; }
 .menu-toggle, .menu-button { display: none; }
 .menu-toggle:focus-visible + .menu-button { outline: 3px solid var(--focus); outline-offset: 2px; }
 
+/* Absences : planning mensuel (un jour par colonne), liste mobile, formulaire et suivi des demandes. */
+.absence-planning { margin-top: 1.25rem; }
+.planning-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem 1.5rem; }
+.planning-head h2 { margin: 0; }
+.planning-nav { display: flex; gap: 1.25rem; margin: 0; font-weight: 600; }
+.planning { width: 100%; margin-top: 1rem; border-collapse: collapse; table-layout: fixed; font-size: 0.8rem;
+  font-variant-numeric: tabular-nums; }
+.planning th, .planning td { height: 2.1rem; padding: 0; text-align: center; border: 1px solid var(--line); }
+.planning thead th { height: auto; padding: 0.35rem 0; color: var(--soft); font-weight: 600; }
+.planning .planning-agent { width: 150px; padding: 0.35rem 0.6rem; text-align: left; font-size: 0.85rem; overflow-wrap: anywhere; }
+.planning .planning-agent .muted { display: block; font-size: 0.75rem; font-weight: 500; }
+.planning .is-weekend { background: var(--surface-alt); }
+.planning thead th.is-today { background: var(--accent); color: #fff; border-color: var(--accent); }
+.planning td.is-today { background: rgb(59 130 224 / 0.12); }
+/* La barre est dessinée en retrait dans la cellule : elle ne touche ni les lignes voisines ni les bords. */
+.planning td.planning-bar { position: relative; }
+.planning td.planning-bar::before { content: ""; position: absolute; inset: 50% 2px auto; height: 1.1rem; margin-top: -0.55rem;
+  background: var(--navy); border-radius: 4px; }
+.planning-list { display: none; }
+.planning-list h3 { margin: 1.25rem 0 0.25rem; font-size: 1.05rem; }
+.absence-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; margin-top: 1.25rem; align-items: start; }
+.absence-grid > .card { max-width: none; margin: 0; padding: 1.5rem; }
+.absence-grid h2 { margin-top: 0; }
+.own-absences li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; }
+.own-absences .muted { flex: 1 1 14rem; overflow-wrap: anywhere; }
+.absence-pending::before { background: var(--accent); }
+.absence-approved::before { background: var(--ok); }
+.absence-refused::before { background: var(--red); }
+
 @media (max-width: 1080px) {
   .brand-name { font-size: 1.2rem; }
   .nav a, .nav .link-button { padding: 0.5rem 0.6rem; }
@@ -511,7 +540,7 @@ main.container { flex: 1; padding-top: 2.5rem; padding-bottom: 4rem; }
   .admin-stats div { flex: 1; min-width: 0; }
   .planning { display: none; }
   .planning-list { display: block; }
-  .planning-list h3:first-child { margin-top: 0; }
+  .absence-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 520px) {
@@ -533,29 +562,6 @@ main.container { flex: 1; padding-top: 2.5rem; padding-bottom: 4rem; }
   .home-section, .recruit { margin-top: 3.5rem; }
   .recruit { padding: 3rem 0; }
 }
-
-/* Absences : planning mensuel (un jour par colonne), liste mobile, formulaire et suivi des demandes. */
-.absence-planning { margin-top: 1.25rem; }
-.planning-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem 1.5rem; }
-.planning-head h2 { margin: 0; text-transform: capitalize; }
-.planning-nav { display: flex; gap: 1.25rem; margin: 0; font-weight: 600; }
-.planning { width: 100%; margin-top: 1rem; border-collapse: collapse; table-layout: fixed; font-size: 0.8rem;
-  font-variant-numeric: tabular-nums; }
-.planning th, .planning td { height: 2.1rem; padding: 0; text-align: center; border: 1px solid var(--line); }
-.planning thead th { height: auto; padding: 0.35rem 0; color: var(--soft); font-weight: 600; }
-.planning .planning-agent { width: 150px; padding: 0.35rem 0.6rem; text-align: left; font-size: 0.85rem; overflow-wrap: anywhere; }
-.planning .planning-agent .muted { display: block; font-size: 0.75rem; font-weight: 500; }
-.planning .is-weekend { background: var(--surface-alt); }
-.planning td.is-today, .planning thead th.is-today { background: var(--accent); color: #fff; border-color: var(--accent); }
-.planning td.planning-bar { background: var(--navy); border-color: var(--navy); }
-.planning-list { display: none; }
-.planning-list h3 { margin: 1.25rem 0 0.25rem; font-size: 1.05rem; }
-.absence-form { margin-left: 0; margin-right: 0; }
-.own-absences li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; }
-.own-absences .muted { flex: 1 1 14rem; overflow-wrap: anywhere; }
-.absence-pending::before { background: var(--accent); }
-.absence-approved::before { background: var(--ok); }
-.absence-refused::before { background: var(--red); }
 
 /* Transition entre les pages (View Transitions, sans JS) : la barre DEFCON et l'en-tête restent fixes,
    le contenu s'efface puis le nouveau monte en fondu. Navigateurs sans support : navigation normale. */
