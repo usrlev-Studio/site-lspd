@@ -29,5 +29,16 @@
       "Protection contre les injections SQL (vol de la base et des mots de passe) et contre les accès sans mot de passe.",
       "L'adresse IP du serveur est masquée : impossible de la retrouver pour attaquer le site."
     ]
+  },
+  {
+    "id": "2026-12-23-3",
+    "date": "2026-12-23",
+    "title": "DEFCON et grades depuis l'espace agent",
+    "items": [
+      "Niveau DEFCON : il se change depuis l'espace agent, avec la tuile « Niveau DEFCON ». L'accès à l'Administration n'est plus nécessaire.",
+      "Grades : une nouvelle permission « Changer le grade des agents » permet, depuis la page Hiérarchie, de changer le grade des agents de grade inférieur au sien.",
+      "Chaque changement de grade est inscrit au journal, et l'agent concerné est déconnecté pour que ses nouveaux droits s'appliquent tout de suite.",
+      "Menu « Mon espace » : le lien « Administration » est mis en avant, en tête du menu."
+    ]
   }
 ]
