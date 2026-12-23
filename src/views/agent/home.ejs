@@ -45,20 +45,20 @@
       <strong>Absences</strong>
       <span>Déclarer une absence et suivre vos demandes.</span>
     </a>
-    <% if (can('defcon.manage')) { %>
-      <a class="quick-link" href="/agent/defcon">
-        <strong>Niveau DEFCON</strong>
-        <span>Changer le niveau d'alerte et le message du bandeau.</span>
-      </a>
-    <% } %>
     <a class="quick-link" href="/compte">
       <strong>Mon compte</strong>
       <span>Mot de passe et double authentification.</span>
     </a>
-    <% if (can('admin.access')) { %>
+    <% if (canCommand) { %>
+      <a class="quick-link agent-tile-admin" href="/commandement">
+        <strong>Commandement</strong>
+        <span>Les outils de gestion de votre grade.</span>
+      </a>
+    <% } %>
+    <% if (isStaff) { %>
       <a class="quick-link agent-tile-admin" href="/admin">
         <strong>Administration</strong>
-        <span>Gestion des agents, des grades, des annonces et du site.</span>
+        <span>Grades et permissions.</span>
       </a>
     <% } %>
   </nav>

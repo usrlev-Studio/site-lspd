@@ -1,6 +1,4 @@
-<% if (can('absences.manage')) { %>
 <nav class="tabs" aria-label="Absences">
-  <a href="/agent/absences"<%- tab === 'demandes' ? ' aria-current="page"' : '' %>>Mes demandes</a>
-  <a href="/agent/absences/planning"<%- tab === 'planning' ? ' aria-current="page"' : '' %>>Planning</a>
+  <a href="/commandement/absences"<%- tab === 'demandes' ? ' aria-current="page"' : '' %>>Demandes</a>
+  <a href="/commandement/absences/planning"<%- tab === 'planning' ? ' aria-current="page"' : '' %>>Planning</a>
 </nav>
-<% } %>

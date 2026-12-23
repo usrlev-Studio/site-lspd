@@ -59,8 +59,9 @@ test('Founder : connexion, 2FA, création d\'un Sergeant I, annonce publique ave
   await page.getByRole('link', { name: 'Continuer' }).click();
   await page.getByText('Mon espace', { exact: true }).click();
   await expect(page.getByRole('link', { name: 'Administration' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Commandement' }).first()).toBeVisible();
 
-  await page.goto('/admin/comptes/nouveau');
+  await page.goto('/commandement/comptes/nouveau');
   await page.getByLabel('Identifiant de connexion').fill(SERGEANT.login);
   await page.getByLabel('Prénom').fill(SERGEANT.first_name);
   await page.getByLabel('Nom', { exact: true }).fill(SERGEANT.last_name);
@@ -70,24 +71,24 @@ test('Founder : connexion, 2FA, création d\'un Sergeant I, annonce publique ave
   await expect(page.getByRole('heading', { name: 'Mot de passe temporaire' })).toBeVisible();
   state.tempPassword = (await page.locator('.temp-password code').innerText()).trim();
 
-  await page.goto('/admin/annonces/nouvelle');
+  await page.goto('/commandement/annonces/nouvelle');
   await page.getByLabel('Titre').fill(ANNOUNCEMENT_TITLE);
   await page.getByLabel('Visibilité').selectOption('public');
   await page.getByLabel('Contenu (Markdown)').fill('Le **LSPD** recrute de nouveaux cadets.');
   const png = await sharp({ create: { width: 64, height: 40, channels: 3, background: '#3b82f6' } }).png().toBuffer();
   await page.getByLabel(/Image \(optionnelle/).setInputFiles({ name: 'image.png', mimeType: 'image/png', buffer: png });
   await page.getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(page).toHaveURL(/\/admin\/annonces$/);
+  await expect(page).toHaveURL(/\/commandement\/annonces$/);
   await expect(page.getByRole('status')).toHaveText('Annonce publiée.');
   await page.reload();
   await expect(page.locator('.flash')).toHaveCount(0);
 
-  await page.goto('/admin/annonces/nouvelle');
+  await page.goto('/commandement/annonces/nouvelle');
   await page.getByLabel('Titre').fill(SECOND_TITLE);
   await page.getByLabel('Visibilité').selectOption('public');
   await page.getByLabel('Contenu (Markdown)').fill('Travaux ce week-end.');
   await page.getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(page).toHaveURL(/\/admin\/annonces$/);
+  await expect(page).toHaveURL(/\/commandement\/annonces$/);
 
   await page.goto('/actualites');
   const card = page.locator('article', { hasText: ANNOUNCEMENT_TITLE });
@@ -95,10 +96,11 @@ test('Founder : connexion, 2FA, création d\'un Sergeant I, annonce publique ave
   await expect(card.locator('img.announcement-image')).toBeVisible();
   expect(await card.locator('img').evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
 
-  // Pages d'administration sur petit écran : pas de défilement horizontal.
+  // Administration et Commandement sur petit écran : pas de défilement horizontal.
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const path of ['/admin', '/admin/annonces', '/admin/comptes', '/admin/grades', '/admin/documents', '/admin/journal',
-    '/admin/annonces/nouvelle']) {
+  for (const path of ['/admin', '/admin/grades', '/commandement', '/commandement/annonces', '/commandement/comptes',
+    '/commandement/documents', '/commandement/journal', '/commandement/defcon', '/commandement/absences',
+    '/commandement/absences/planning', '/commandement/annonces/nouvelle']) {
     await page.goto(path);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), path).toBe(true);
   }
@@ -122,7 +124,7 @@ test('visiteur : accueil, encart Actualités puis détail d\'une annonce publiqu
   await expect(page.getByText('Le LSPD recrute de nouveaux cadets.')).toBeVisible();
 });
 
-test('Sergeant : première connexion, mot de passe changé, hiérarchie, documents, pas de lien Administration', async ({ page }) => {
+test('Sergeant : première connexion, mot de passe changé, hiérarchie, documents, ni Administration ni Commandement', async ({ page }) => {
   await login(page, SERGEANT.login, state.tempPassword);
   await expect(page).toHaveURL(/\/compte\/mot-de-passe$/);
   await page.getByLabel('Nouveau mot de passe (12 caractères minimum)').fill(SERGEANT_NEW_PASSWORD);
@@ -134,6 +136,7 @@ test('Sergeant : première connexion, mot de passe changé, hiérarchie, documen
   await page.goto('/agent');
   await expect(page.getByRole('link', { name: 'Hiérarchie' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Administration' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Commandement' })).toHaveCount(0);
   await page.getByRole('link', { name: 'Hiérarchie' }).click();
   await expect(page.getByRole('heading', { name: 'Hiérarchie' })).toBeVisible();
   await expect(page.getByText('Sam Sergeant')).toBeVisible();
@@ -144,6 +147,7 @@ test('Sergeant : première connexion, mot de passe changé, hiérarchie, documen
   await page.getByRole('link', { name: 'Droits Miranda' }).click();
   await expect(page.getByRole('heading', { name: 'Droits Miranda' })).toBeVisible();
   expect((await page.request.get('/admin')).status()).toBe(403);
+  expect((await page.request.get('/commandement')).status()).toBe(403);
 });
 
 test.describe('affichage mobile 390×844', () => {
@@ -175,8 +179,8 @@ test.describe('affichage mobile 390×844', () => {
   });
 });
 
-test.describe('absences : mes demandes pour tous, planning pour les gestionnaires', () => {
-  test('sans permission : pas d\u2019onglet Planning ; gestionnaire : tableau sur grand écran, liste sur mobile', async ({ page }) => {
+test.describe('absences : mes demandes pour tous, planning au Commandement pour les gestionnaires', () => {
+  test('sans permission : pas de planning ; gestionnaire : tableau sur grand écran, liste sur mobile', async ({ page }) => {
     const db = openDb(dbFile());
     let rankId;
     try {
@@ -200,9 +204,12 @@ test.describe('absences : mes demandes pour tous, planning pour les gestionnaire
     } finally {
       grant.close();
     }
-    await page.reload();
+    await page.goto('/agent');
+    await page.getByRole('link', { name: 'Commandement' }).first().click();
+    await expect(page).toHaveURL(/\/commandement$/);
+    await page.getByRole('link', { name: /^Absences/ }).click();
     await page.getByRole('link', { name: 'Planning' }).click();
-    await expect(page).toHaveURL(/\/agent\/absences\/planning$/);
+    await expect(page).toHaveURL(/\/commandement\/absences\/planning$/);
     await expect(page.locator('table.planning')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Absents aujourd\'hui' })).toBeHidden();
     await settle(page);

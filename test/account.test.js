@@ -21,7 +21,7 @@ async function loginLocation(app, user) {
   return { agent, location: res.headers.location };
 }
 
-test('admin.access sans 2FA : activation proposée à la connexion, sans obligation', async () => {
+test('staff sans 2FA : activation proposée à la connexion, sans obligation', async () => {
   const { app, db } = makeApp();
   const { agent, location } = await loginLocation(app, await createTestUser(db, { staff_role: 'admin' }));
   assert.equal(location, '/compte/2fa/activer');
@@ -79,9 +79,15 @@ test('« Continuer sans 2FA » sans effet sur un compte qui a déjà la 2FA', as
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'account.2fa_skipped'").get().n, 0);
 });
 
-test('agent sans admin.access ni 2FA : connexion directe vers /agent', async () => {
+test('agent sans permission ni 2FA : connexion directe vers /agent', async () => {
   const { app, db } = makeApp();
   assert.equal((await loginLocation(app, await createTestUser(db))).location, '/agent');
+});
+
+test('gradé avec une permission du Commandement sans 2FA : activation proposée à la connexion', async () => {
+  const { app, db } = makeApp();
+  db.prepare('UPDATE ranks SET permissions = ? WHERE name = ?').run('["defcon.manage"]', 'Sergeant I');
+  assert.equal((await loginLocation(app, await createTestUser(db, { rankName: 'Sergeant I' }))).location, '/compte/2fa/activer');
 });
 
 test('balayage d\'arrivée : joué une seule fois après la connexion, jamais sur une visite normale', async () => {
@@ -151,7 +157,7 @@ test('activation 2FA : QR, mauvais code gardé en attente, bon code → codes de
   assert.equal((await agent.get('/compte/2fa/activer')).headers.location, '/compte');
 });
 
-test('désactivation 2FA possible pour un compte admin.access (mot de passe requis)', async () => {
+test('désactivation 2FA possible pour un compte staff (mot de passe requis)', async () => {
   const { app, db, config } = makeApp();
   const admin = await createTestUser(db, { staff_role: 'admin' });
   const secret = enrollTotp(db, config, admin.id);

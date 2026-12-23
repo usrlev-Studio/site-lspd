@@ -7,7 +7,7 @@ export function auditRoutes() {
   const router = Router();
   router.get('/journal', requirePermission('audit.view'), (req, res) => {
     const pager = auditPage(req.app.locals.db, req.query.page, { includeFounderCreate: req.user.staff_role === 'founder' });
-    res.page('admin/audit', { title: 'Journal d\'audit', pager, basePath: '/admin/journal', actionLabel });
+    res.page('command/audit', { title: 'Journal d\'audit', pager, basePath: '/commandement/journal', actionLabel });
   });
   return router;
 }

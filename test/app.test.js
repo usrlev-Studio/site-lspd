@@ -163,8 +163,8 @@ test('la page d\'erreur elle-même échoue → texte « Erreur interne », ni ga
   const log = t.mock.method(console, 'error', () => {});
   const { app } = makeApp({
     routes: (a) => a.get('/__boom', (req, res) => {
-      res.locals.user = {}; // l'en-tête appelle alors can(), qui échoue : le gabarit de la page 500 ne se rend pas
-      res.locals.can = () => { throw new Error('vue cassée'); };
+      // Le bandeau DEFCON de l'en-tête lit ce niveau, qui échoue : le gabarit de la page 500 ne se rend pas.
+      res.locals.defcon = new Proxy({}, { get() { throw new Error('vue cassée'); } });
       throw new Error('secret interne');
     }),
   });

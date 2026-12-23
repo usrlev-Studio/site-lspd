@@ -32,6 +32,15 @@ const MIGRATIONS = [
     CREATE INDEX idx_absences_dates ON absences(status, start_date, end_date);`),
   // « Continuer sans 2FA » est retenu : l'activation n'est plus proposée à chaque connexion.
   (db) => db.exec('ALTER TABLE users ADD COLUMN totp_prompt_skipped INTEGER NOT NULL DEFAULT 0'),
+  // L'Administration (grades et permissions) devient réservée au staff : ses deux permissions quittent les grades.
+  (db) => {
+    const update = db.prepare('UPDATE ranks SET permissions = ? WHERE id = ?');
+    for (const rank of db.prepare('SELECT id, permissions FROM ranks').all()) {
+      const perms = JSON.parse(rank.permissions);
+      const kept = perms.filter((p) => p !== 'admin.access' && p !== 'ranks.manage');
+      if (kept.length !== perms.length) update.run(JSON.stringify(kept), rank.id);
+    }
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

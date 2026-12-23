@@ -35,7 +35,8 @@
         <details class="nav-menu">
           <summary class="nav-cta">Mon espace</summary>
           <div class="nav-menu-list">
-            <% if (can("admin.access")) { %><a class="nav-menu-admin" href="/admin">Administration</a><% } %>
+            <% if (isStaff) { %><a class="nav-menu-admin" href="/admin">Administration</a><% } %>
+            <% if (canCommand) { %><a class="nav-menu-admin" href="/commandement">Commandement</a><% } %>
             <a href="/agent">Espace agent</a>
             <a href="/agent/absences">Absences</a>
             <a href="/compte">Mon compte</a>

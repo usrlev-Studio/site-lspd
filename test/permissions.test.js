@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import { PERMISSIONS, STAFF_LEVEL, permissionsOf, hasPermission, authorityOf, canManageUser, canAssignRank,
-  canManageRank, canGrantPermissions, canSetStaffRole, canReadPage, canEditAnnouncement } from '../src/authz/permissions.js';
+  canSetStaffRole, canReadPage, canEditAnnouncement, isStaff, canCommand } from '../src/authz/permissions.js';
 import { requirePermission } from '../src/authz/middleware.js';
 import { makeApp, createTestUser, loginAs } from './helpers.js';
 
 test('constantes de permissions et niveaux staff', () => {
-  assert.deepEqual(PERMISSIONS, ['admin.access', 'announcements.manage', 'pages.manage', 'users.manage', 'users.rank',
-    'ranks.manage', 'audit.view', 'defcon.manage', 'absences.manage']);
+  assert.deepEqual(PERMISSIONS, ['announcements.manage', 'pages.manage', 'users.manage', 'users.rank', 'audit.view',
+    'defcon.manage', 'absences.manage']);
   assert.deepEqual(STAFF_LEVEL, { admin: 1_000_000, founder: 2_000_000 });
 });
 
@@ -28,7 +28,7 @@ test('un agent a les permissions de son grade, filtrées', () => {
 test('sans utilisateur ni permissions : aucune permission', () => {
   assert.equal(permissionsOf(null).size, 0);
   assert.equal(permissionsOf({ staff_role: null }).size, 0);
-  assert.equal(hasPermission(undefined, 'admin.access'), false);
+  assert.equal(hasPermission(undefined, 'audit.view'), false);
 });
 
 let nextId = 0;
@@ -78,25 +78,24 @@ test('canManageUser : table de cas', () => {
   assert.equal(canManageUser(chief, null), false);
 });
 
-test('canAssignRank / canManageRank : strictement sous l\'autorité', () => {
+test('canAssignRank : strictement sous l\'autorité', () => {
   assert.equal(canAssignRank(chief, { position: 11 }), true);
   assert.equal(canAssignRank(chief, { position: 12 }), false);
   assert.equal(canAssignRank(chief, { position: 13 }), false);
   assert.equal(canAssignRank(admin, { position: 13 }), true);
-  assert.equal(canManageRank(chief, { position: 11 }), true);
-  assert.equal(canManageRank(chief, { position: 12 }), false);
   assert.equal(canAssignRank(null, { position: 1 }), false);
-  assert.equal(canManageRank(undefined, { position: 1 }), false);
 });
 
-test('canGrantPermissions', () => {
-  assert.equal(canGrantPermissions(sergeant, ['users.manage']), true);
-  assert.equal(canGrantPermissions(sergeant, ['users.manage', 'audit.view']), false);
-  assert.equal(canGrantPermissions(chief, ['root']), false);
-  assert.equal(canGrantPermissions(admin, ['root']), false);
-  assert.equal(canGrantPermissions(admin, [...PERMISSIONS]), true);
-  assert.equal(canGrantPermissions(cadet, []), true);
-  assert.equal(canGrantPermissions(null, ['audit.view']), false);
+test('isStaff / canCommand : Administration au staff, Commandement dès une permission', () => {
+  assert.equal(isStaff(admin), true);
+  assert.equal(isStaff(chief), false);
+  assert.equal(isStaff(null), false);
+  assert.equal(canCommand(admin), true);
+  assert.equal(canCommand(sergeant), true);
+  assert.equal(canCommand(cadet), false);
+  assert.equal(canCommand(null), false);
+  // Une ancienne permission retirée (admin.access, ranks.manage) n'ouvre plus rien.
+  assert.equal(canCommand(agent(12, { perms: ['admin.access', 'ranks.manage'] })), false);
 });
 
 test('canSetStaffRole : fondateur uniquement', () => {
@@ -137,26 +136,26 @@ test('requirePermission et res.locals.can (routes)', async () => {
   const { app, db } = makeApp({
     routes: (a) => {
       a.get('/t/perm', requirePermission('pages.manage'), (req, res) => res.send('ok'));
-      a.get('/t/can', (req, res) => res.json({ pages: res.locals.can('pages.manage'), admin: res.locals.can('admin.access') }));
+      a.get('/t/can', (req, res) => res.json({ pages: res.locals.can('pages.manage'), staff: res.locals.isStaff, command: res.locals.canCommand }));
     },
   });
   const anon = await request(app).get('/t/perm');
   assert.equal(anon.status, 302);
   assert.equal(anon.headers.location, '/connexion');
-  assert.deepEqual((await request(app).get('/t/can')).body, { pages: false, admin: false });
+  assert.deepEqual((await request(app).get('/t/can')).body, { pages: false, staff: false, command: false });
 
   const low = await loginAs(app, await createTestUser(db, { rankName: 'Cadet' }));
   const denied = await low.get('/t/perm');
   assert.equal(denied.status, 403);
   assert.match(denied.text, /Accès refusé/);
-  assert.deepEqual((await low.get('/t/can')).body, { pages: false, admin: false });
+  assert.deepEqual((await low.get('/t/can')).body, { pages: false, staff: false, command: false });
 
   db.prepare('UPDATE ranks SET permissions = ? WHERE name = ?').run('["pages.manage"]', 'Officer I');
   const ok = await loginAs(app, await createTestUser(db, { rankName: 'Officer I' }));
   const res = await ok.get('/t/perm');
   assert.equal(res.status, 200);
   assert.equal(res.text, 'ok');
-  assert.deepEqual((await ok.get('/t/can')).body, { pages: true, admin: false });
+  assert.deepEqual((await ok.get('/t/can')).body, { pages: true, staff: false, command: true });
 });
 
 test('requirePermission refuse une permission inconnue à la construction', () => {

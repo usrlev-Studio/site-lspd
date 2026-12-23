@@ -2,14 +2,16 @@ import { Router } from 'express';
 import { requirePermission } from '../../authz/middleware.js';
 import { canManageUser } from '../../authz/permissions.js';
 import { setFlash } from '../../auth/flash.js';
-import { ABSENCE_MAX_DAYS, ABSENCE_REASON_MAX, decideAbsence, deleteAbsence, findAbsence, formatDay, listForManagers,
-  todayParis, updateAbsence, validateAbsence } from '../../models/absences.js';
+import { ABSENCE_MAX_DAYS, ABSENCE_REASON_MAX, addDays, decideAbsence, deleteAbsence, findAbsence, formatDay,
+  listApprovedInRange, listForManagers, monthKey, monthLabel, parseMonth, planningRows, todayParis, updateAbsence,
+  validateAbsence } from '../../models/absences.js';
 import { logAudit } from '../../models/audit.js';
 import { loadSessionUser } from '../../models/users.js';
 
 const ID = /^[1-9][0-9]{0,9}$/;
 const NOT_FOUND = { title: 'Page introuvable' };
 const STATUS_LABELS = { pending: 'En attente', approved: 'Validée', refused: 'Refusée' };
+const UPCOMING_DAYS = 30;
 
 // Ligne de `listForManagers` : le propriétaire de l'absence est-il sous l'autorité de l'acteur ?
 const handles = (actor, row) => canManageUser(actor, { id: row.user_id, staff_role: row.staff_role, rank_position: row.rank_position });
@@ -28,8 +30,24 @@ function loadManaged(db, actor, rawId) {
 }
 
 function renderForm(res, { absence, owner, values, errors = {} }, status = 200) {
-  res.page('admin/absences/form', { title: 'Modifier l\'absence', absence, owner, values, errors, reasonMax: ABSENCE_REASON_MAX,
+  res.page('command/absences/form', { title: 'Modifier l\'absence', absence, owner, values, errors, reasonMax: ABSENCE_REASON_MAX,
     maxDays: ABSENCE_MAX_DAYS }, status);
+}
+
+// Planning du mois (qui est absent, quand) : absences validées de tous les agents.
+function renderPlanning(req, res) {
+  const { db } = req.app.locals;
+  const today = todayParis();
+  const { year, month } = parseMonth(req.query.mois, today);
+  const prefix = `${year}-${String(month).padStart(2, '0')}`;
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const planning = planningRows(listApprovedInRange(db, `${prefix}-01`, `${prefix}-${lastDay}`), year, month, today);
+  const tomorrow = addDays(today, 1);
+  res.page('command/absences/planning', { title: 'Planning des absences', planning, monthName: monthLabel({ year, month }),
+    prevMonth: monthKey({ year, month }, -1), nextMonth: monthKey({ year, month }, 1),
+    absentToday: listApprovedInRange(db, today, today),
+    upcoming: listApprovedInRange(db, tomorrow, addDays(today, UPCOMING_DAYS)).filter((a) => a.start_date >= tomorrow),
+    formatDay });
 }
 
 export function absenceRoutes() {
@@ -39,9 +57,10 @@ export function absenceRoutes() {
   router.get('/absences', (req, res) => {
     const rows = listForManagers(req.app.locals.db, todayParis()).filter((a) => handles(req.user, a))
       .map((a) => ({ ...a, statusLabel: STATUS_LABELS[a.status] }));
-    res.page('admin/absences/list', { title: 'Gestion des absences', pending: rows.filter((a) => a.status === 'pending'),
+    res.page('command/absences/list', { title: 'Gestion des absences', pending: rows.filter((a) => a.status === 'pending'),
       decided: rows.filter((a) => a.status !== 'pending'), formatDay });
   });
+  router.get('/absences/planning', renderPlanning);
 
   // Valider / refuser : seulement une demande en attente. Relecture dans la transaction.
   const decision = (path, status, auditAction, message) => router.post(`/absences/:id/${path}`, (req, res) => {
@@ -56,7 +75,7 @@ export function absenceRoutes() {
     })();
     if (!done) return res.page('errors/404', NOT_FOUND, 404);
     setFlash(req, 'success', message);
-    return res.redirect('/admin/absences');
+    return res.redirect('/commandement/absences');
   });
   decision('valider', 'approved', 'absence.approve', 'Absence validée.');
   decision('refuser', 'refused', 'absence.refuse', 'Absence refusée.');
@@ -85,7 +104,7 @@ export function absenceRoutes() {
     if (outcome.gone) return res.page('errors/404', NOT_FOUND, 404);
     if (!outcome.done) return renderForm(res, outcome, 400);
     setFlash(req, 'success', 'Absence modifiée.');
-    return res.redirect('/admin/absences');
+    return res.redirect('/commandement/absences');
   });
 
   router.post('/absences/:id/supprimer', (req, res) => {
@@ -100,7 +119,7 @@ export function absenceRoutes() {
     })();
     if (!done) return res.page('errors/404', NOT_FOUND, 404);
     setFlash(req, 'success', 'Absence supprimée.');
-    return res.redirect('/admin/absences');
+    return res.redirect('/commandement/absences');
   });
 
   return router;

@@ -1,8 +1,8 @@
 <section class="card form-card wide">
   <h1>Modifier l'absence</h1>
-  <p><a href="/admin/absences">« Gestion des absences</a></p>
+  <p><a href="/commandement/absences">« Gestion des absences</a></p>
   <p class="muted"><%= owner.first_name %> <%= owner.last_name %> · <%= owner.rank_name %> · <span class="mono"><%= owner.badge %></span>. Durée maximale : <%= maxDays %> jours. Le statut de l'absence ne change pas.</p>
-  <form method="post" action="/admin/absences/<%= absence.id %>/modifier">
+  <form method="post" action="/commandement/absences/<%= absence.id %>/modifier">
     <input type="hidden" name="_csrf" value="<%= locals.csrfToken %>">
     <label for="start_date">Premier jour d'absence</label>
     <input id="start_date" name="start_date" type="date" required value="<%= values.start_date %>">

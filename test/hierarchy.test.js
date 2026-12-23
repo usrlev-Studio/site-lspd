@@ -94,7 +94,7 @@ test('grade : formulaire seulement pour les agents inférieurs, grades proposés
   for (const u of [captain, peer, lieutenant]) assert.doesNotMatch(page.text, new RegExp(`/agent/hierarchie/${u.id}/grade`));
   assert.match(page.text, new RegExp(`<option value="${rankId(db, 'Sergeant II')}"`));
   assert.doesNotMatch(page.text, new RegExp(`<option value="${rankId(db, 'Lieutenant')}"`));
-  assert.doesNotMatch(page.text, /admin/i);
+  assert.doesNotMatch(page.text, /href="\/admin/);
   assert.match((await agent.get('/agent')).text, /changer leur grade/);
 });
 

@@ -1,4 +1,4 @@
-// Aperçu Markdown : le HTML renvoyé par /admin/apercu est déjà nettoyé côté serveur.
+// Aperçu Markdown : le HTML renvoyé par /commandement/apercu est déjà nettoyé côté serveur.
 (() => {
   const card = document.getElementById('markdown-form-card');
   const button = document.getElementById('preview-button');
@@ -8,7 +8,7 @@
   button.addEventListener('click', async () => {
     button.disabled = true;
     try {
-      const res = await fetch('/admin/apercu', {
+      const res = await fetch('/commandement/apercu', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'x-csrf-token': card.dataset.csrf },
         body: new URLSearchParams({ body_md: source.value }),

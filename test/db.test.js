@@ -22,7 +22,8 @@ test('seul le haut de la hiérarchie a toutes les permissions', () => {
   const rows = db.prepare('SELECT position, permissions FROM ranks ORDER BY position').all();
   for (const r of rows) {
     const perms = JSON.parse(r.permissions);
-    assert.equal(perms.length, r.position >= 12 ? 7 : 0);
+    assert.deepEqual(perms, r.position >= 12
+      ? ['announcements.manage', 'pages.manage', 'users.manage', 'audit.view', 'defcon.manage'] : []);
     assert.ok(!perms.includes('absences.manage'));
   }
   db.close();

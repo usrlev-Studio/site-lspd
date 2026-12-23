@@ -79,5 +79,15 @@
       "La page de connexion est refaite : la photo du commissariat à gauche, le formulaire à droite.",
       "Juste après la connexion, l'espace agent apparaît avec un balayage de droite à gauche."
     ]
+  },
+  {
+    "id": "2026-12-23-8",
+    "date": "2026-12-23",
+    "title": "Nouvel espace : le Commandement",
+    "items": [
+      "Un nouvel espace, le Commandement, réunit les outils de gestion des gradés : comptes, absences (demandes et planning), annonces, documents, DEFCON et journal. Il apparaît dans « Mon espace » dès que votre grade a au moins une permission.",
+      "L'Administration est désormais réservée au staff : elle sert à gérer les grades et leurs permissions.",
+      "L'espace agent ne garde que ce qui sert à tous : hiérarchie, documents, annonces, vos absences et votre compte."
+    ]
   }
 ]

@@ -22,17 +22,17 @@ const flashOf = (html) => /<p class="flash flash-(success|error)"[^>]*>([^<]*)<\
 
 test('flash annonces : publiée puis supprimée', async () => {
   const { agent } = await admin();
-  const created = await postThenFollow(agent, '/admin/annonces/nouvelle', '/admin/annonces/nouvelle',
+  const created = await postThenFollow(agent, '/commandement/annonces/nouvelle', '/commandement/annonces/nouvelle',
     { title: 'Flash', kind: 'info', visibility: 'public', body_md: 'Texte' });
   assert.deepEqual(flashOf(created), ['success', 'Annonce publiée.']);
   const id = /\/annonces\/(\d+)"/.exec(created)[1];
-  const removed = await postThenFollow(agent, '/admin/annonces', `/admin/annonces/${id}/supprimer`);
+  const removed = await postThenFollow(agent, '/commandement/annonces', `/commandement/annonces/${id}/supprimer`);
   assert.deepEqual(flashOf(removed), ['success', 'Annonce supprimée.']);
 });
 
 test('flash documents : créé', async () => {
   const { agent } = await admin();
-  const html = await postThenFollow(agent, '/admin/documents/nouveau', '/admin/documents/nouveau',
+  const html = await postThenFollow(agent, '/commandement/documents/nouveau', '/commandement/documents/nouveau',
     { title: 'Doc flash', body_md: 'Contenu', min_rank_id: '', sort_order: '0' });
   assert.deepEqual(flashOf(html), ['success', 'Document créé.']);
 });
@@ -40,7 +40,7 @@ test('flash documents : créé', async () => {
 test('flash comptes : désactivé', async () => {
   const { agent, db } = await admin();
   const target = await createTestUser(db);
-  const html = await postThenFollow(agent, '/admin/comptes', `/admin/comptes/${target.id}/desactiver`);
+  const html = await postThenFollow(agent, '/commandement/comptes', `/commandement/comptes/${target.id}/desactiver`);
   assert.deepEqual(flashOf(html), ['success', 'Compte désactivé.']);
 });
 

@@ -1,16 +1,3 @@
-<%
-  // Une entrée par section d'administration, affichée seulement avec la permission correspondante.
-  const sections = [
-    { perm: 'defcon.manage', href: '/agent/defcon', label: 'DEFCON', hint: 'Niveau d\'alerte affiché en haut du site.' },
-    { perm: 'announcements.manage', href: '/admin/annonces', label: 'Annonces', hint: 'Publier et modérer les annonces.' },
-    { perm: 'pages.manage', href: '/admin/documents', label: 'Documents', hint: 'Miranda, codes radio et autres documents.' },
-    { perm: 'users.manage', href: '/admin/comptes', label: 'Comptes', hint: 'Créer les agents, gérer leurs grades et accès.' },
-    { perm: 'ranks.manage', href: '/admin/grades', label: 'Grades', hint: 'Hiérarchie et permissions des grades.' },
-    { perm: 'absences.manage', href: '/admin/absences', label: 'Absences',
-      hint: pendingAbsences ? `${pendingAbsences} demande${pendingAbsences > 1 ? 's' : ''} en attente.` : 'Aucune demande en attente.' },
-    { perm: 'audit.view', href: '/admin/journal', label: 'Journal', hint: 'Historique des actions sensibles.' },
-  ].filter((s) => can(s.perm));
-%>
 <section class="agent-hero">
   <div class="container agent-hero-inner">
     <div class="agent-hello">
@@ -22,39 +9,21 @@
     </div>
     <dl class="admin-stats">
       <div><dt>Agents actifs</dt><dd class="mono"><%= stats.agents %></dd></div>
+      <div><dt>Grades</dt><dd class="mono"><%= stats.ranks %></dd></div>
       <div><dt>Annonces</dt><dd class="mono"><%= stats.announcements %></dd></div>
-      <div><dt>Documents</dt><dd class="mono"><%= stats.documents %></dd></div>
     </dl>
   </div>
 </section>
 
-<div class="container agent-body<%= journal ? '' : ' agent-body-single' %>">
-  <nav class="agent-tiles admin-tiles" aria-label="Administration">
-    <% sections.forEach((s) => { %>
-      <a class="quick-link" href="<%= s.href %>">
-        <strong><%= s.label %></strong>
-        <span><%= s.hint %></span>
-      </a>
-    <% }) %>
-    <% if (!sections.length) { %><p class="agent-panel empty">Aucune section disponible pour votre compte.</p><% } %>
+<div class="container agent-body agent-body-single">
+  <nav class="agent-tiles" aria-label="Administration">
+    <a class="quick-link" href="/admin/grades">
+      <strong>Grades</strong>
+      <span>Hiérarchie des grades et permissions données à chacun.</span>
+    </a>
+    <a class="quick-link" href="/commandement">
+      <strong>Commandement</strong>
+      <span>Comptes, absences, annonces, documents, DEFCON et journal.</span>
+    </a>
   </nav>
-
-  <% if (journal) { %>
-    <section class="agent-panel" aria-labelledby="admin-journal-title">
-      <h2 id="admin-journal-title">Dernières actions</h2>
-      <% if (!journal.length) { %>
-        <p class="muted">Aucune entrée.</p>
-      <% } else { %>
-        <ul class="panel-list">
-          <% journal.forEach((e) => { %>
-            <li>
-              <span class="panel-title"><%= actionLabel(e.action) %></span>
-              <span class="panel-meta"><span><%= e.actor_first_name ? `${e.actor_first_name} ${e.actor_last_name}` : "—" %></span><span class="mono"><%= formatDateTime(e.created_at) %></span></span>
-            </li>
-          <% }) %>
-        </ul>
-      <% } %>
-      <a class="panel-all" href="/admin/journal">Tout le journal</a>
-    </section>
-  <% } %>
 </div>

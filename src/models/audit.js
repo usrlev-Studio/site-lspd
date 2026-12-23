@@ -22,7 +22,7 @@ export function auditPage(db, rawPage, { includeFounderCreate }) {
   return { items: rows.slice(0, PER_PAGE), page, hasPrev: page > 1, hasNext: rows.length > PER_PAGE };
 }
 
-// Les dernières entrées, pour le tableau de bord de l'administration.
+// Les dernières entrées, pour l'accueil du Commandement.
 export const latestAudit = (db, count, { includeFounderCreate }) => listAudit(db, { includeFounderCreate, limit: count, offset: 0 });
 
 const ACTION_LABELS = {

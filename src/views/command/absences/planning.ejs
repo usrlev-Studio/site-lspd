@@ -1,13 +1,13 @@
 <h1>Absences</h1>
-<p><a href="/agent">« Espace agent</a></p>
-<%- include('../partials/absence-tabs', { tab: 'planning' }) %>
+<p><a href="/commandement">« Commandement</a></p>
+<%- include('../../partials/absence-tabs', { tab: 'planning' }) %>
 
 <section class="card absence-planning" aria-labelledby="planning-heading">
   <div class="planning-head">
     <h2 id="planning-heading">Planning de <%= monthName %></h2>
     <p class="planning-nav planning-only">
-      <a href="/agent/absences/planning?mois=<%= prevMonth %>">« Mois précédent</a>
-      <a href="/agent/absences/planning?mois=<%= nextMonth %>">Mois suivant »</a>
+      <a href="/commandement/absences/planning?mois=<%= prevMonth %>">« Mois précédent</a>
+      <a href="/commandement/absences/planning?mois=<%= nextMonth %>">Mois suivant »</a>
     </p>
   </div>
   <% if (!planning.agents.length) { %>

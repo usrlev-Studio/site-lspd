@@ -4,9 +4,8 @@ import { canAssignRank, canManageUser, canReadPage, hasPermission } from '../aut
 import { setFlash } from '../auth/flash.js';
 import { takeWelcome } from '../auth/welcome.js';
 import { destroyUserSessions } from '../auth/sessions.js';
-import { ABSENCE_MAX_DAYS, ABSENCE_REASON_MAX, addDays, createAbsence, deleteAbsence, findAbsence, formatDay,
-  listApprovedInRange, listOwnAbsences, monthKey, monthLabel, parseMonth, planningRows, todayParis,
-  validateAbsence } from '../models/absences.js';
+import { ABSENCE_MAX_DAYS, ABSENCE_REASON_MAX, createAbsence, deleteAbsence, findAbsence, formatDay,
+  listOwnAbsences, todayParis, validateAbsence } from '../models/absences.js';
 import { announcementPage, latestAnnouncements } from '../models/announcements.js';
 import { logAudit } from '../models/audit.js';
 import { findPageBySlug, listPages } from '../models/pages.js';
@@ -16,26 +15,10 @@ import { listActiveUsersByRank, loadSessionUser, updateUser } from '../models/us
 const SLUG = /^[a-z0-9-]{1,90}$/;
 const AGENT_NEWS_COUNT = 4;
 const ID = /^[1-9][0-9]{0,9}$/;
-const UPCOMING_DAYS = 30;
 const STATUS_LABELS = { pending: 'En attente', approved: 'Validée', refused: 'Refusée' };
 
 // Annulation par l'agent : sa demande en attente ; un fondateur peut aussi annuler une absence validée d'office.
 const canCancel = (user, absence) => absence.status === 'pending' || (absence.status === 'approved' && user.staff_role === 'founder');
-
-function renderPlanning(req, res) {
-  const { db } = req.app.locals;
-  const today = todayParis();
-  const { year, month } = parseMonth(req.query.mois, today);
-  const prefix = `${year}-${String(month).padStart(2, '0')}`;
-  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  const planning = planningRows(listApprovedInRange(db, `${prefix}-01`, `${prefix}-${lastDay}`), year, month, today);
-  const tomorrow = addDays(today, 1);
-  res.page('agent/absences', { title: 'Planning des absences', planning, monthName: monthLabel({ year, month }),
-    prevMonth: monthKey({ year, month }, -1), nextMonth: monthKey({ year, month }, 1),
-    absentToday: listApprovedInRange(db, today, today),
-    upcoming: listApprovedInRange(db, tomorrow, addDays(today, UPCOMING_DAYS)).filter((a) => a.start_date >= tomorrow),
-    formatDay });
-}
 
 function renderRequests(req, res, { values = { start_date: '', end_date: '', reason: '' }, errors = {} } = {}, status = 200) {
   const own = listOwnAbsences(req.app.locals.db, req.user.id)
@@ -108,8 +91,6 @@ export function agentRoutes() {
     return res.page('agent/document', { title: doc.title, doc });
   });
   router.get('/agent/absences', requireAuth, (req, res) => renderRequests(req, res));
-  // Le planning (qui est absent, quand) est réservé aux gestionnaires des absences.
-  router.get('/agent/absences/planning', requirePermission('absences.manage'), renderPlanning);
   router.post('/agent/absences', requireAuth, (req, res) => {
     const { db } = req.app.locals;
     const result = validateAbsence(db, { body: req.body, userId: req.user.id, today: todayParis() });

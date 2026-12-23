@@ -27,7 +27,7 @@ const canManage = (user, page) => page.min_rank_position == null || page.min_ran
 const rankChoices = (db, user) => listRanks(db).filter((r) => r.position <= authorityOf(user));
 
 function renderForm(req, res, { values, errors = {}, page = null, action }, status = 200) {
-  res.page('admin/pages/form', { title: page ? 'Modifier le document' : 'Nouveau document', values, errors, page,
+  res.page('command/pages/form', { title: page ? 'Modifier le document' : 'Nouveau document', values, errors, page,
     action, ranks: rankChoices(req.app.locals.db, req.user), bodyMax: BODY_MAX }, status);
 }
 
@@ -61,15 +61,15 @@ export function pageRoutes() {
 
   router.get('/documents', (req, res) => {
     const pages = listPages(req.app.locals.db).filter((p) => canManage(req.user, p));
-    res.page('admin/pages/list', { title: 'Documents', pages });
+    res.page('command/pages/list', { title: 'Documents', pages });
   });
 
   router.get('/documents/nouveau', (req, res) => renderForm(req, res, {
-    values: { title: '', body_md: '', min_rank_id: '', sort_order: '0' }, action: '/admin/documents/nouveau' }));
+    values: { title: '', body_md: '', min_rank_id: '', sort_order: '0' }, action: '/commandement/documents/nouveau' }));
 
   router.post('/documents/nouveau', (req, res) => {
     const { db } = req.app.locals;
-    const action = '/admin/documents/nouveau';
+    const action = '/commandement/documents/nouveau';
     const { data, values, errors } = readForm(req);
     if (!data) return renderForm(req, res, { values, errors, action }, 400);
     db.transaction(() => {
@@ -77,12 +77,12 @@ export function pageRoutes() {
       logAudit(db, { actorId: req.user.id, action: 'page.create', target: `page:${id}`, details: data.title, ip: req.ip });
     })();
     setFlash(req, 'success', 'Document créé.');
-    return res.redirect('/admin/documents');
+    return res.redirect('/commandement/documents');
   });
 
   router.get('/documents/:id/modifier', loadManageable, (req, res) => {
     const p = req.managedPage;
-    renderForm(req, res, { page: p, action: `/admin/documents/${p.id}/modifier`,
+    renderForm(req, res, { page: p, action: `/commandement/documents/${p.id}/modifier`,
       values: { title: p.title, body_md: p.body_md, min_rank_id: p.min_rank_id == null ? '' : String(p.min_rank_id),
         sort_order: String(p.sort_order) } });
   });
@@ -90,7 +90,7 @@ export function pageRoutes() {
   router.post('/documents/:id/modifier', loadManageable, (req, res) => {
     const { db } = req.app.locals;
     const current = req.managedPage;
-    const action = `/admin/documents/${current.id}/modifier`;
+    const action = `/commandement/documents/${current.id}/modifier`;
     const { data, values, errors } = readForm(req);
     if (!data) return renderForm(req, res, { values, errors, page: current, action }, 400);
     // Relecture dans la transaction : le document a pu être supprimé ou relevé au-dessus de l'autorité entre-temps.
@@ -102,7 +102,7 @@ export function pageRoutes() {
       return true;
     })();
     if (done) setFlash(req, 'success', 'Document modifié.');
-    return done ? res.redirect('/admin/documents') : res.page('errors/404', NOT_FOUND, 404);
+    return done ? res.redirect('/commandement/documents') : res.page('errors/404', NOT_FOUND, 404);
   });
 
   router.post('/documents/:id/supprimer', loadManageable, (req, res) => {
@@ -116,7 +116,7 @@ export function pageRoutes() {
       return true;
     })();
     if (done) setFlash(req, 'success', 'Document supprimé.');
-    return done ? res.redirect('/admin/documents') : res.page('errors/404', NOT_FOUND, 404);
+    return done ? res.redirect('/commandement/documents') : res.page('errors/404', NOT_FOUND, 404);
   });
 
   return router;

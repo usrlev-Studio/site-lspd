@@ -18,7 +18,7 @@ const mkPage = (db, over = {}) => createPage(db, { title: 'Doc', body_md: 'corps
 
 function grantPages(db, rankName) {
   db.prepare('UPDATE ranks SET permissions = ? WHERE name = ?')
-    .run('["admin.access","pages.manage"]', rankName);
+    .run('["pages.manage"]', rankName);
 }
 
 async function post(agent, from, path, fields) {
@@ -84,13 +84,13 @@ test('gestionnaire crée un document, slug stable à la modification, audit', as
   const { app, db, config } = makeApp();
   grantPages(db, 'Sergeant I');
   const { agent } = await actor(app, db, config, { rankName: 'Sergeant I' });
-  const res = await post(agent, '/admin/documents/nouveau', '/admin/documents/nouveau',
+  const res = await post(agent, '/commandement/documents/nouveau', '/commandement/documents/nouveau',
     { title: 'Procédure d\'arrêt', body_md: '**gras** <script>x</script>', min_rank_id: '', sort_order: '5' });
   assert.equal(res.status, 302);
   const row = findPageBySlug(db, 'procedure-d-arret');
   assert.equal(row.sort_order, 5);
   assert.equal(row.min_rank_id, null);
-  const upd = await post(agent, `/admin/documents/${row.id}/modifier`, `/admin/documents/${row.id}/modifier`,
+  const upd = await post(agent, `/commandement/documents/${row.id}/modifier`, `/commandement/documents/${row.id}/modifier`,
     { title: 'Autre titre', body_md: 'nouveau', min_rank_id: String(rankId(db, 'Officer I')), sort_order: '' });
   assert.equal(upd.status, 302);
   const after = findPageBySlug(db, 'procedure-d-arret');
@@ -99,7 +99,7 @@ test('gestionnaire crée un document, slug stable à la modification, audit', as
   assert.equal(after.min_rank_id, rankId(db, 'Officer I'));
   const page = await agent.get('/agent/documents/procedure-d-arret');
   assert.doesNotMatch(page.text, /<script>x/);
-  const del = await post(agent, '/admin/documents', `/admin/documents/${row.id}/supprimer`, {});
+  const del = await post(agent, '/commandement/documents', `/commandement/documents/${row.id}/supprimer`, {});
   assert.equal(del.status, 302);
   assert.equal(findPageBySlug(db, 'procedure-d-arret'), undefined);
   const actions = db.prepare("SELECT action, target FROM audit_log WHERE action LIKE 'page.%' ORDER BY id").all();
@@ -112,30 +112,30 @@ test('gestionnaire Sergeant I ne peut pas fixer le grade minimum à Lieutenant (
   grantPages(db, 'Sergeant I');
   const { agent } = await actor(app, db, config, { rankName: 'Sergeant I' });
   const lt = rankId(db, 'Lieutenant');
-  const bad = await post(agent, '/admin/documents/nouveau', '/admin/documents/nouveau',
+  const bad = await post(agent, '/commandement/documents/nouveau', '/commandement/documents/nouveau',
     { title: 'T', body_md: 'x', min_rank_id: String(lt), sort_order: '0' });
   assert.equal(bad.status, 400);
   assert.match(bad.text, /grade minimum/);
   assert.equal(findPageBySlug(db, 't'), undefined);
   const id = mkPage(db, { title: 'Haut', min_rank_id: lt });
   const mine = mkPage(db, { title: 'Bas', min_rank_id: rankId(db, 'Sergeant I') });
-  const list = await agent.get('/admin/documents');
+  const list = await agent.get('/commandement/documents');
   assert.equal(list.status, 200);
   assert.doesNotMatch(list.text, /Haut/);
   assert.match(list.text, /Bas/);
-  const form = await agent.get('/admin/documents/nouveau');
+  const form = await agent.get('/commandement/documents/nouveau');
   assert.doesNotMatch(form.text, />Lieutenant</);
   assert.match(form.text, />Sergeant I</);
-  assert.equal((await agent.get(`/admin/documents/${id}/modifier`)).status, 404);
-  assert.equal((await agent.get('/admin/documents/999/modifier')).status, 404);
-  assert.equal((await agent.get('/admin/documents/abc/modifier')).status, 404);
-  const token = csrfFrom(await agent.get('/admin/documents'));
-  for (const path of [`/admin/documents/${id}/modifier`, `/admin/documents/${id}/supprimer`]) {
+  assert.equal((await agent.get(`/commandement/documents/${id}/modifier`)).status, 404);
+  assert.equal((await agent.get('/commandement/documents/999/modifier')).status, 404);
+  assert.equal((await agent.get('/commandement/documents/abc/modifier')).status, 404);
+  const token = csrfFrom(await agent.get('/commandement/documents'));
+  for (const path of [`/commandement/documents/${id}/modifier`, `/commandement/documents/${id}/supprimer`]) {
     const r = await agent.post(path).type('form').send({ _csrf: token, title: 'Pirate', body_md: 'x', min_rank_id: '' });
     assert.equal(r.status, 404, path);
   }
   assert.equal(findPageBySlug(db, 'haut').title, 'Haut');
-  const upd = await agent.post(`/admin/documents/${mine}/modifier`).type('form')
+  const upd = await agent.post(`/commandement/documents/${mine}/modifier`).type('form')
     .send({ _csrf: token, title: 'Bas', body_md: 'x', min_rank_id: String(lt) });
   assert.equal(upd.status, 400);
 });
@@ -143,38 +143,38 @@ test('gestionnaire Sergeant I ne peut pas fixer le grade minimum à Lieutenant (
 test('validation : titre, contenu, ordre, grade inconnu → 400 avec messages', async () => {
   const { app, db, config } = makeApp();
   const { agent } = await actor(app, db, config, { staff_role: 'admin' });
-  const res = await post(agent, '/admin/documents/nouveau', '/admin/documents/nouveau',
+  const res = await post(agent, '/commandement/documents/nouveau', '/commandement/documents/nouveau',
     { title: '   ', body_md: '', min_rank_id: '9999', sort_order: '1000' });
   assert.equal(res.status, 400);
   assert.match(res.text, /titre est obligatoire/);
   assert.match(res.text, /contenu est obligatoire/);
   assert.match(res.text, /grade minimum/);
   assert.match(res.text, /entier entre 0 et 999/);
-  const big = await post(agent, '/admin/documents/nouveau', '/admin/documents/nouveau',
+  const big = await post(agent, '/commandement/documents/nouveau', '/commandement/documents/nouveau',
     { title: 'T', body_md: 'x'.repeat(50001), min_rank_id: '', sort_order: '0' });
   assert.equal(big.status, 400);
-  const raw = await agent.post('/admin/documents/nouveau').type('form').send({ _csrf: csrfFrom(await agent.get('/admin/documents/nouveau')) });
+  const raw = await agent.post('/commandement/documents/nouveau').type('form').send({ _csrf: csrfFrom(await agent.get('/commandement/documents/nouveau')) });
   assert.equal(raw.status, 400);
 });
 
 test('accès : sans pages.manage → 403 ; apercu ouvert à pages.manage seul', async () => {
   const { app, db, config } = makeApp();
-  db.prepare("UPDATE ranks SET permissions = '[\"admin.access\"]' WHERE name = 'Sergeant I'").run();
+  db.prepare("UPDATE ranks SET permissions = '[\"audit.view\"]' WHERE name = 'Sergeant I'").run();
   const { agent: noPerm } = await actor(app, db, config, { rankName: 'Sergeant I' });
-  assert.equal((await noPerm.get('/admin/documents')).status, 403);
-  assert.equal((await noPerm.get('/admin/documents/nouveau')).status, 403);
+  assert.equal((await noPerm.get('/commandement/documents')).status, 403);
+  assert.equal((await noPerm.get('/commandement/documents/nouveau')).status, 403);
   grantPages(db, 'Sergeant II');
   const { agent } = await actor(app, db, config, { rankName: 'Sergeant II' });
-  const dash = await agent.get('/admin');
-  assert.match(dash.text, /href="\/admin\/documents"/);
-  assert.doesNotMatch(dash.text, /href="\/admin\/annonces"/);
-  assert.equal((await agent.get('/admin/annonces')).status, 403);
-  const prev = await agent.post('/admin/apercu').set('x-csrf-token', csrfFrom(dash)).type('form').send({ body_md: '**x**' });
+  const dash = await agent.get('/commandement');
+  assert.match(dash.text, /href="\/commandement\/documents"/);
+  assert.doesNotMatch(dash.text, /href="\/commandement\/annonces"/);
+  assert.equal((await agent.get('/commandement/annonces')).status, 403);
+  const prev = await agent.post('/commandement/apercu').set('x-csrf-token', csrfFrom(dash)).type('form').send({ body_md: '**x**' });
   assert.equal(prev.status, 200);
   assert.match(prev.body.html, /<strong>x<\/strong>/);
 });
 
-test('/agent : liens, Administration seulement avec admin.access', async () => {
+test('/agent : liens, Administration seulement pour le staff', async () => {
   const { app, db, config } = makeApp();
   const plain = await (await loginAs(app, await createTestUser(db))).get('/agent');
   for (const h of ['/agent/hierarchie', '/agent/documents', '/agent/annonces', '/compte']) assert.match(plain.text, new RegExp(`href="${h}"`));
@@ -199,8 +199,8 @@ test('404 admin hors autorité identique au 404 d\'un document inconnu', async (
   grantPages(db, 'Sergeant I');
   const id = mkPage(db, { title: 'Haut', min_rank_id: rankId(db, 'Lieutenant') });
   const { agent } = await actor(app, db, config, { rankName: 'Sergeant I' });
-  const hidden = await agent.get(`/admin/documents/${id}/modifier`);
-  const unknown = await agent.get('/admin/documents/99999/modifier');
+  const hidden = await agent.get(`/commandement/documents/${id}/modifier`);
+  const unknown = await agent.get('/commandement/documents/99999/modifier');
   assert.equal(hidden.status, 404);
   assert.equal(hidden.text.replace(/value="[^"]*"/g, ''), unknown.text.replace(/value="[^"]*"/g, ''));
 });

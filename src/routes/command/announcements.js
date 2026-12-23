@@ -38,7 +38,7 @@ function loadEditable(req, res, next) {
 }
 
 function renderForm(res, { values, errors = {}, announcement = null, action }, status = 200) {
-  res.page('admin/announcements/form', { title: announcement ? 'Modifier l\'annonce' : 'Nouvelle annonce',
+  res.page('command/announcements/form', { title: announcement ? 'Modifier l\'annonce' : 'Nouvelle annonce',
     values, errors, announcement, action, kinds: KINDS, bodyMax: BODY_MAX }, status);
 }
 
@@ -76,15 +76,15 @@ export function announcementRoutes() {
   router.get('/annonces', (req, res) => {
     const pager = announcementPage(req.app.locals.db, 'all', req.query.page);
     pager.items = pager.items.map((a) => ({ ...a, editable: canEdit(req.user, a) }));
-    res.page('admin/announcements/list', { title: 'Annonces', pager, basePath: '/admin/annonces' });
+    res.page('command/announcements/list', { title: 'Annonces', pager, basePath: '/commandement/annonces' });
   });
 
   router.get('/annonces/nouvelle', (req, res) => renderForm(res, {
-    values: { title: '', kind: 'annonce', visibility: 'public', body_md: '' }, action: '/admin/annonces/nouvelle' }));
+    values: { title: '', kind: 'annonce', visibility: 'public', body_md: '' }, action: '/commandement/annonces/nouvelle' }));
 
   router.post('/annonces/nouvelle', async (req, res) => {
     const { db, config } = req.app.locals;
-    const action = '/admin/annonces/nouvelle';
+    const action = '/commandement/annonces/nouvelle';
     const { data, values, errors } = readForm(req);
     if (!data) return renderForm(res, { values, errors, action }, 400);
     const image = await readImage(req);
@@ -102,18 +102,18 @@ export function announcementRoutes() {
       throw err;
     }
     setFlash(req, 'success', 'Annonce publiée.');
-    return res.redirect('/admin/annonces');
+    return res.redirect('/commandement/annonces');
   });
 
   router.get('/annonces/:id/modifier', loadEditable, (req, res) => renderForm(res, {
     values: { title: req.announcement.title, kind: req.announcement.kind, visibility: req.announcement.visibility,
       body_md: req.announcement.body_md },
-    announcement: req.announcement, action: `/admin/annonces/${req.announcement.id}/modifier` }));
+    announcement: req.announcement, action: `/commandement/annonces/${req.announcement.id}/modifier` }));
 
   router.post('/annonces/:id/modifier', loadEditable, async (req, res) => {
     const { db, config } = req.app.locals;
     const current = req.announcement;
-    const action = `/admin/annonces/${current.id}/modifier`;
+    const action = `/commandement/annonces/${current.id}/modifier`;
     const { data, values, errors } = readForm(req);
     if (!data) return renderForm(res, { values, errors, announcement: current, action }, 400);
     const image = await readImage(req);
@@ -145,7 +145,7 @@ export function announcementRoutes() {
     }
     if (outcome.oldId) removeUploadQuietly(db, config.uploadsDir, outcome.oldId);
     setFlash(req, 'success', 'Annonce modifiée.');
-    return res.redirect('/admin/annonces');
+    return res.redirect('/commandement/annonces');
   });
 
   router.post('/annonces/:id/supprimer', loadEditable, (req, res) => {
@@ -161,7 +161,7 @@ export function announcementRoutes() {
     if (!outcome) return res.page('errors/404', { title: 'Page introuvable' }, 404);
     if (outcome.image_upload_id) removeUploadQuietly(db, config.uploadsDir, outcome.image_upload_id);
     setFlash(req, 'success', 'Annonce supprimée.');
-    return res.redirect('/admin/annonces');
+    return res.redirect('/commandement/annonces');
   });
 
   return router;

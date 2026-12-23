@@ -446,10 +446,8 @@ body:has(.modal-layer) { overflow: hidden; }
 .agent-tile-admin:hover { background: var(--navy); box-shadow: 0 0 0 1px var(--navy), inset 4px 0 0 var(--accent); }
 .agent-tile-admin strong { color: #fff; }
 /* Grille à deux colonnes : une tuile seule sur sa ligne prend toute la largeur (pas de case vide). */
-.agent-tiles:not(.agent-body-single > .admin-tiles) > .quick-link:nth-child(odd):is(:last-child, :has(+ .agent-tile-admin)) { grid-column: 1 / -1; }
+.agent-tiles > .quick-link:nth-child(odd):is(:last-child, :has(+ .agent-tile-admin)) { grid-column: 1 / -1; }
 .agent-body-single { grid-template-columns: 1fr; }
-.agent-body-single .admin-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.admin-tiles > .empty { grid-column: 1 / -1; margin: 0; }
 .admin-stats { display: flex; gap: 0.75rem; margin: 0; }
 .admin-stats div { min-width: 120px; padding: 0.9rem 1.1rem; background: rgb(255 255 255 / 0.07); border: 1px solid rgb(255 255 255 / 0.14);
   border-radius: var(--radius); }
@@ -584,7 +582,6 @@ body:has(.modal-layer) { overflow: hidden; }
   .brand-name { font-size: 1.2rem; }
   .nav a, .nav .link-button { padding: 0.5rem 0.6rem; }
   .agent-body { grid-template-columns: 1fr; }
-  .agent-body-single .admin-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 860px) {

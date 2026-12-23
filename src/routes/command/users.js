@@ -37,7 +37,7 @@ const assignableRanks = (db, user) => listRanks(db).filter((r) => canAssignRank(
 const str = (v) => (typeof v === 'string' ? v : '');
 
 function renderForm(req, res, { values, errors = {}, target = null, action }, status = 200) {
-  res.page('admin/users/form', { title: target ? 'Modifier le compte' : 'Nouveau compte', values, errors, target, action,
+  res.page('command/users/form', { title: target ? 'Modifier le compte' : 'Nouveau compte', values, errors, target, action,
     ranks: assignableRanks(req.app.locals.db, req.user), showStaffRole: isFounder(req.user) }, status);
 }
 
@@ -93,7 +93,7 @@ function accountErrors(db, actor, data, { selfId = null, checkRank = true } = {}
 
 const tempPasswordPage = (res, { account, password }) => {
   res.set('Cache-Control', 'no-store');
-  res.page('admin/users/temp-password', { title: 'Mot de passe temporaire', account, password });
+  res.page('command/users/temp-password', { title: 'Mot de passe temporaire', account, password });
 };
 
 export function userRoutes() {
@@ -102,16 +102,16 @@ export function userRoutes() {
 
   router.get('/comptes', (req, res) => {
     const users = listUsers(req.app.locals.db).filter((u) => canManageUser(req.user, u));
-    res.page('admin/users/list', { title: 'Comptes', users });
+    res.page('command/users/list', { title: 'Comptes', users });
   });
 
   router.get('/comptes/nouveau', (req, res) => renderForm(req, res, {
     values: { email: '', first_name: '', last_name: '', badge: '', rank_id: '', staff_role: '' },
-    action: '/admin/comptes/nouveau' }));
+    action: '/commandement/comptes/nouveau' }));
 
   router.post('/comptes/nouveau', forbidStaffRole, async (req, res) => {
     const { db, config } = req.app.locals;
-    const action = '/admin/comptes/nouveau';
+    const action = '/commandement/comptes/nouveau';
     const { data, values, errors } = readForm(req);
     if (!data) return renderForm(req, res, { values, errors, action }, 400);
     const role = requestedRole(req.body) ?? null;
@@ -151,7 +151,7 @@ export function userRoutes() {
 
   router.get('/comptes/:id/modifier', loadManageable, (req, res) => {
     const t = { ...req.managedUser, photo_upload_id: findUserById(req.app.locals.db, req.managedUser.id).photo_upload_id };
-    renderForm(req, res, { target: t, action: `/admin/comptes/${t.id}/modifier`,
+    renderForm(req, res, { target: t, action: `/commandement/comptes/${t.id}/modifier`,
       values: { email: toLoginId(t.email), first_name: t.first_name, last_name: t.last_name, badge: t.badge,
         rank_id: String(t.rank_id), staff_role: t.staff_role ?? '' } });
   });
@@ -159,7 +159,7 @@ export function userRoutes() {
   router.post('/comptes/:id/modifier', loadManageable, forbidStaffRole, async (req, res) => {
     const { db, config } = req.app.locals;
     const current = req.managedUser;
-    const action = `/admin/comptes/${current.id}/modifier`;
+    const action = `/commandement/comptes/${current.id}/modifier`;
     const { data, values, errors } = readForm(req);
     if (!data) return renderForm(req, res, { values, errors, target: current, action }, 400);
     const early = accountErrors(db, req.user, data, { selfId: current.id, checkRank: data.rank_id !== current.rank_id });
@@ -205,7 +205,7 @@ export function userRoutes() {
     }
     if (outcome.oldPhotoId) removeUploadQuietly(db, config.uploadsDir, outcome.oldPhotoId);
     setFlash(req, 'success', 'Compte modifié.');
-    return res.redirect('/admin/comptes');
+    return res.redirect('/commandement/comptes');
   });
 
   // Actions sur un compte gérable : `prepare` (async, hors transaction) puis `run` dans la transaction, qui coupe
@@ -226,7 +226,7 @@ export function userRoutes() {
   });
   const toList = (message) => (req, res) => {
     setFlash(req, 'success', message);
-    res.redirect('/admin/comptes');
+    res.redirect('/commandement/comptes');
   };
 
   accountAction('desactiver', 'user.deactivate', { run: (db, id) => updateUser(db, id, { active: 0 }) }, toList('Compte désactivé.'));

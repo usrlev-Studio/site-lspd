@@ -1,8 +1,8 @@
 <div class="admin-bar">
-  <h1>Gestion des absences</h1>
+  <h1>Absences</h1>
 </div>
-<p><a href="/admin">« Administration</a></p>
-<p><a href="/agent/absences/planning">Voir le planning des absences</a></p>
+<p><a href="/commandement">« Commandement</a></p>
+<%- include('../../partials/absence-tabs', { tab: 'demandes' }) %>
 
 <h2>En attente</h2>
 <% if (!pending.length) { %><div class="card empty">Aucune demande en attente.</div><% } %>
@@ -15,11 +15,11 @@
       <p class="muted">Motif : <%= a.reason %></p>
     </div>
     <div class="row-actions">
-      <form class="inline-form" method="post" action="/admin/absences/<%= a.id %>/valider">
+      <form class="inline-form" method="post" action="/commandement/absences/<%= a.id %>/valider">
         <input type="hidden" name="_csrf" value="<%= locals.csrfToken %>">
         <button type="submit" class="button">Valider</button>
       </form>
-      <form class="inline-form" method="post" action="/admin/absences/<%= a.id %>/refuser">
+      <form class="inline-form" method="post" action="/commandement/absences/<%= a.id %>/refuser">
         <input type="hidden" name="_csrf" value="<%= locals.csrfToken %>">
         <button type="submit" class="link-button danger">Refuser</button>
       </form>
@@ -38,8 +38,8 @@
       <p class="muted">Motif : <%= a.reason %></p>
     </div>
     <div class="row-actions">
-      <a href="/admin/absences/<%= a.id %>/modifier">Modifier</a>
-      <form class="inline-form" method="post" action="/admin/absences/<%= a.id %>/supprimer">
+      <a href="/commandement/absences/<%= a.id %>/modifier">Modifier</a>
+      <form class="inline-form" method="post" action="/commandement/absences/<%= a.id %>/supprimer">
         <input type="hidden" name="_csrf" value="<%= locals.csrfToken %>">
         <button type="submit" class="link-button danger">Supprimer</button>
       </form>
