@@ -40,5 +40,16 @@
       "Chaque changement de grade est inscrit au journal, et l'agent concerné est déconnecté pour que ses nouveaux droits s'appliquent tout de suite.",
       "Menu « Mon espace » : le lien « Administration » est mis en avant, en tête du menu."
     ]
+  },
+  {
+    "id": "2026-12-23-4",
+    "date": "2026-12-23",
+    "title": "Nouvelle page Hiérarchie",
+    "items": [
+      "La hiérarchie devient un organigramme : chaque grade a son étiquette avec le nombre d'agents, et chaque agent sa carte avec photo et matricule.",
+      "Votre carte est signalée par « Vous ».",
+      "Les grades sans agent prennent moins de place.",
+      "Changer un grade : un bouton crayon sur la carte de l'agent ouvre une petite fenêtre."
+    ]
   }
 ]
