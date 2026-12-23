@@ -15,6 +15,19 @@
               <span class="avatar avatar-empty" aria-hidden="true"><%= a.first_name.charAt(0) %><%= a.last_name.charAt(0) %></span>
             <% } %>
             <span><strong><%= a.first_name %> <%= a.last_name %></strong> <span class="mono muted">#<%= a.badge %></span></span>
+            <% if (a.manage_id) { %>
+              <details class="roster-promote">
+                <summary aria-label="Changer le grade de <%= a.first_name %> <%= a.last_name %>">Grade</summary>
+                <form method="post" action="/agent/hierarchie/<%= a.manage_id %>/grade">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <label for="grade-<%= a.manage_id %>">Nouveau grade</label>
+                  <select id="grade-<%= a.manage_id %>" name="rank_id">
+                    <% assignable.forEach((r) => { %><option value="<%= r.id %>"<%= r.id === a.rank_id ? ' selected' : '' %>><%= r.name %></option><% }) %>
+                  </select>
+                  <button type="submit" class="button">Appliquer</button>
+                </form>
+              </details>
+            <% } %>
           </li>
         <% }) %>
       </ul>

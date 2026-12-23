@@ -1,11 +1,11 @@
 <section class="card form-card wide">
   <h1>Niveau DEFCON</h1>
-  <p><a href="/admin">« Administration</a></p>
+  <p><a href="/agent">« Espace agent</a></p>
   <p class="muted">
     Actuellement : <strong>DEFCON <%= current.level %> · <%= current.label %></strong><% if (current.updated_at) { %>,
     depuis le <%= formatDateTime(current.updated_at) %><% if (current.by_last_name) { %> par <%= current.by_first_name %> <%= current.by_last_name %><% } %><% } %>.
   </p>
-  <form method="post" action="/admin/defcon">
+  <form method="post" action="/agent/defcon">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <fieldset class="permissions defcon-levels">
       <legend>Niveau (1 = alerte maximale)</legend>

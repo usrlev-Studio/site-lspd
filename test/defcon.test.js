@@ -16,8 +16,8 @@ async function actor(app, db, config, opts) {
 }
 
 async function postDefcon(agent, body) {
-  const token = csrfFrom(await agent.get('/admin/defcon'));
-  return agent.post('/admin/defcon').type('form').send({ _csrf: token, ...body });
+  const token = csrfFrom(await agent.get('/agent/defcon'));
+  return agent.post('/agent/defcon').type('form').send({ _csrf: token, ...body });
 }
 
 const banner = (html) => /<div class="defcon defcon-(\d)">\s*<p class="visually-hidden">Niveau d'alerte : ([^<]*)<\/p>/.exec(html);
@@ -40,7 +40,7 @@ test('changement de niveau avec message : bandeau mis à jour, message échappé
   const { agent, user } = await actor(app, db, config, { rankName: 'Chief of Police' });
   const res = await postDefcon(agent, { level: '2', message: '  Gilet  obligatoire\n<script>alert(1)</script>  ' });
   assert.equal(res.status, 302);
-  assert.equal(res.headers.location, '/admin/defcon');
+  assert.equal(res.headers.location, '/agent/defcon');
 
   const home = await request(app).get('/');
   const found = banner(home.text);
@@ -53,7 +53,7 @@ test('changement de niveau avec message : bandeau mis à jour, message échappé
   const audit = db.prepare("SELECT target, actor_id FROM audit_log WHERE action = 'defcon.update'").get();
   assert.deepEqual({ ...audit }, { target: 'defcon:2', actor_id: user.id });
 
-  const form = await agent.get('/admin/defcon');
+  const form = await agent.get('/agent/defcon');
   assert.match(form.text, /Actuellement : <strong>DEFCON 2 · Alerte élevée<\/strong>/);
   assert.match(form.text, /value="2" required checked/);
 });
@@ -90,18 +90,18 @@ test('accès : sans defcon.manage 403, sans connexion redirection, sans jeton CS
   const { app, db, config } = makeApp();
   db.prepare("UPDATE ranks SET permissions = '[\"admin.access\",\"announcements.manage\"]' WHERE name = 'Lieutenant'").run();
   const { agent } = await actor(app, db, config, { rankName: 'Lieutenant' });
-  assert.equal((await agent.get('/admin/defcon')).status, 403);
+  assert.equal((await agent.get('/agent/defcon')).status, 403);
   const token = csrfFrom(await agent.get('/admin'));
-  assert.equal((await agent.post('/admin/defcon').type('form').send({ _csrf: token, level: '1' })).status, 403);
-  assert.doesNotMatch((await agent.get('/admin')).text, /href="\/admin\/defcon"/);
+  assert.equal((await agent.post('/agent/defcon').type('form').send({ _csrf: token, level: '1' })).status, 403);
+  assert.doesNotMatch((await agent.get('/admin')).text, /href="\/agent\/defcon"/);
 
-  const anon = await request(app).get('/admin/defcon');
+  const anon = await request(app).get('/agent/defcon');
   assert.equal(anon.status, 302);
   assert.equal(anon.headers.location, '/connexion');
 
   const chief = await actor(app, db, config, { rankName: 'Chief of Police' });
-  assert.match((await chief.agent.get('/admin')).text, /href="\/admin\/defcon"/);
-  assert.equal((await chief.agent.post('/admin/defcon').type('form').send({ level: '1' })).status, 403);
+  assert.match((await chief.agent.get('/admin')).text, /href="\/agent\/defcon"/);
+  assert.equal((await chief.agent.post('/agent/defcon').type('form').send({ level: '1' })).status, 403);
   assert.equal(db.prepare('SELECT level FROM defcon').get().level, 5);
 });
 
@@ -139,8 +139,8 @@ test('GET /api/defcon : niveau public en JSON, sans session ni données personne
   assert.deepEqual(initial.body, { level: 5, label: 'Situation normale', message: '', updatedAt: null });
 
   const chief = await actor(app, db, config, { staff_role: 'founder' });
-  const page = await chief.agent.get('/admin/defcon');
-  await chief.agent.post('/admin/defcon').type('form').send({ _csrf: csrfFrom(page), level: '2', message: 'Gilet obligatoire' });
+  const page = await chief.agent.get('/agent/defcon');
+  await chief.agent.post('/agent/defcon').type('form').send({ _csrf: csrfFrom(page), level: '2', message: 'Gilet obligatoire' });
   const { body } = await request(app).get('/api/defcon');
   assert.deepEqual(Object.keys(body).sort(), ['label', 'level', 'message', 'updatedAt']);
   assert.equal(body.level, 2);
@@ -150,4 +150,18 @@ test('GET /api/defcon : niveau public en JSON, sans session ni données personne
   // Écriture impossible par cette adresse.
   assert.notEqual((await request(app).post('/api/defcon').send({ level: 1 })).status, 200);
   assert.equal(db.prepare('SELECT level FROM defcon').get().level, 2);
+});
+
+test('espace agent : defcon.manage seul (sans administration) suffit, tuile affichée seulement avec la permission', async () => {
+  const { app, db, config } = makeApp();
+  db.prepare("UPDATE ranks SET permissions = '[\"defcon.manage\"]' WHERE name = 'Sergeant I'").run();
+  const { agent } = await actor(app, db, config, { rankName: 'Sergeant I' });
+  assert.match((await agent.get('/agent')).text, /href="\/agent\/defcon"/);
+  assert.equal((await agent.get('/admin')).status, 403);
+  const res = await postDefcon(agent, { level: '3', message: 'Contrôles renforcés' });
+  assert.equal(res.status, 302);
+  assert.equal(db.prepare('SELECT level FROM defcon').get().level, 3);
+
+  const plain = await loginAs(app, await createTestUser(db, { rankName: 'Captain' }));
+  assert.doesNotMatch((await plain.get('/agent')).text, /href="\/agent\/defcon"/);
 });

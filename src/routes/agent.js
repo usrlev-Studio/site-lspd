@@ -1,14 +1,16 @@
 import { Router } from 'express';
 import { requireAuth, requirePermission } from '../authz/middleware.js';
-import { canReadPage } from '../authz/permissions.js';
+import { canAssignRank, canManageUser, canReadPage, hasPermission } from '../authz/permissions.js';
 import { setFlash } from '../auth/flash.js';
+import { destroyUserSessions } from '../auth/sessions.js';
 import { ABSENCE_MAX_DAYS, ABSENCE_REASON_MAX, addDays, createAbsence, deleteAbsence, findAbsence, formatDay,
   listApprovedInRange, listOwnAbsences, monthKey, monthLabel, parseMonth, planningRows, todayParis,
   validateAbsence } from '../models/absences.js';
 import { announcementPage, latestAnnouncements } from '../models/announcements.js';
+import { logAudit } from '../models/audit.js';
 import { findPageBySlug, listPages } from '../models/pages.js';
-import { listRanks } from '../models/ranks.js';
-import { listActiveUsersByRank } from '../models/users.js';
+import { findRank, listRanks } from '../models/ranks.js';
+import { listActiveUsersByRank, loadSessionUser, updateUser } from '../models/users.js';
 
 const SLUG = /^[a-z0-9-]{1,90}$/;
 const AGENT_NEWS_COUNT = 4;
@@ -50,12 +52,43 @@ export function agentRoutes() {
     res.page('agent/home', { title: 'Espace agent', ...agentHomeLocals(req.app.locals.db) });
   });
   // Le rôle staff et l'email ne quittent jamais la requête : seules les colonnes d'affichage sont copiées.
+  // Avec users.rank, les agents gérables reçoivent leur id et la liste des grades que l'on peut attribuer.
   router.get('/agent/hierarchie', requireAuth, (req, res) => {
     const { db } = req.app.locals;
+    const allRanks = listRanks(db);
+    const promoter = hasPermission(req.user, 'users.rank');
+    const assignable = promoter ? allRanks.filter((r) => canAssignRank(req.user, r)).reverse()
+      .map((r) => ({ id: r.id, name: r.name })) : [];
     const agents = listActiveUsersByRank(db).map((u) => ({ rank_id: u.rank_id, first_name: u.first_name,
-      last_name: u.last_name, badge: u.badge, photo_upload_id: u.photo_upload_id }));
-    const ranks = listRanks(db).reverse().map((r) => ({ name: r.name, agents: agents.filter((a) => a.rank_id === r.id) }));
-    res.page('agent/hierarchy', { title: 'Hiérarchie', ranks });
+      last_name: u.last_name, badge: u.badge, photo_upload_id: u.photo_upload_id,
+      manage_id: assignable.length && canManageUser(req.user, u) ? u.id : null }));
+    const ranks = allRanks.reverse().map((r) => ({ name: r.name, agents: agents.filter((a) => a.rank_id === r.id) }));
+    res.page('agent/hierarchy', { title: 'Hiérarchie', ranks, assignable });
+  });
+
+  // Changement de grade seul (users.rank) : mêmes règles d'autorité que la gestion des comptes, revérifiées
+  // dans la transaction ; les sessions de l'agent sont fermées pour que ses nouveaux droits s'appliquent.
+  router.post('/agent/hierarchie/:id/grade', requirePermission('users.rank'), (req, res) => {
+    const { db } = req.app.locals;
+    const rankId = typeof req.body?.rank_id === 'string' && ID.test(req.body.rank_id) ? Number(req.body.rank_id) : null;
+    if (!ID.test(req.params.id)) return res.page('errors/404', { title: 'Page introuvable' }, 404);
+    const outcome = db.transaction(() => {
+      const target = loadSessionUser(db, Number(req.params.id));
+      if (!target || !target.active || !canManageUser(req.user, target)) return 'gone';
+      const rank = rankId && findRank(db, rankId);
+      if (!rank || !canAssignRank(req.user, rank)) return 'rank';
+      if (rank.id === target.rank_id) return 'same';
+      updateUser(db, target.id, { rank_id: rank.id });
+      destroyUserSessions(db, target.id);
+      logAudit(db, { actorId: req.user.id, action: 'user.rank_change', target: `user:${target.id}`,
+        details: `${target.badge} : ${target.rank_name} → ${rank.name}`, ip: req.ip });
+      return `${target.first_name} ${target.last_name} est maintenant ${rank.name}.`;
+    })();
+    if (outcome === 'gone') return res.page('errors/404', { title: 'Page introuvable' }, 404);
+    if (outcome === 'rank') setFlash(req, 'error', 'Le grade est invalide ou supérieur à votre autorité.');
+    else if (outcome === 'same') setFlash(req, 'error', 'Cet agent a déjà ce grade.');
+    else setFlash(req, 'success', outcome);
+    return res.redirect('/agent/hierarchie');
   });
   router.get('/agent/annonces', requireAuth, (req, res) => {
     const pager = announcementPage(req.app.locals.db, 'all', req.query.page);

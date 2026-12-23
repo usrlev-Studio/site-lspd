@@ -7,7 +7,7 @@ import { requirePermission } from '../src/authz/middleware.js';
 import { makeApp, createTestUser, loginAs } from './helpers.js';
 
 test('constantes de permissions et niveaux staff', () => {
-  assert.deepEqual(PERMISSIONS, ['admin.access', 'announcements.manage', 'pages.manage', 'users.manage',
+  assert.deepEqual(PERMISSIONS, ['admin.access', 'announcements.manage', 'pages.manage', 'users.manage', 'users.rank',
     'ranks.manage', 'audit.view', 'defcon.manage', 'absences.manage']);
   assert.deepEqual(STAFF_LEVEL, { admin: 1_000_000, founder: 2_000_000 });
 });

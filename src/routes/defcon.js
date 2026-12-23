@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { requirePermission } from '../../authz/middleware.js';
-import { setFlash } from '../../auth/flash.js';
-import { logAudit } from '../../models/audit.js';
-import { DEFCON_LABELS, DEFCON_MESSAGE_MAX, getDefcon, setDefcon } from '../../models/defcon.js';
+import { requirePermission } from '../authz/middleware.js';
+import { setFlash } from '../auth/flash.js';
+import { logAudit } from '../models/audit.js';
+import { DEFCON_LABELS, DEFCON_MESSAGE_MAX, getDefcon, setDefcon } from '../models/defcon.js';
 
 const FormSchema = z.object({
   level: z.enum(['1', '2', '3', '4', '5'], 'Choisissez un niveau entre 1 et 5.'),
@@ -13,20 +13,20 @@ const FormSchema = z.object({
 });
 
 function renderForm(req, res, { values, errors = {} }, status = 200) {
-  res.page('admin/defcon', { title: 'Niveau DEFCON', current: getDefcon(req.app.locals.db), values, errors,
+  res.page('agent/defcon', { title: 'Niveau DEFCON', current: getDefcon(req.app.locals.db), values, errors,
     labels: DEFCON_LABELS, messageMax: DEFCON_MESSAGE_MAX }, status);
 }
 
 export function defconRoutes() {
   const router = Router();
-  router.use('/defcon', requirePermission('defcon.manage'));
+  router.use('/agent/defcon', requirePermission('defcon.manage'));
 
-  router.get('/defcon', (req, res) => {
+  router.get('/agent/defcon', (req, res) => {
     const { level, message } = getDefcon(req.app.locals.db);
     renderForm(req, res, { values: { level: String(level), message } });
   });
 
-  router.post('/defcon', (req, res) => {
+  router.post('/agent/defcon', (req, res) => {
     const { db } = req.app.locals;
     const body = req.body ?? {};
     const parsed = FormSchema.safeParse({ level: body.level, message: body.message ?? '' });
@@ -44,7 +44,7 @@ export function defconRoutes() {
         details: parsed.data.message || null, ip: req.ip });
     })();
     setFlash(req, 'success', `Niveau DEFCON ${level} appliqué.`);
-    return res.redirect('/admin/defcon');
+    return res.redirect('/agent/defcon');
   });
 
   return router;

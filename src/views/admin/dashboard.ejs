@@ -1,7 +1,7 @@
 <%
   // Une entrée par section d'administration, affichée seulement avec la permission correspondante.
   const sections = [
-    { perm: 'defcon.manage', href: '/admin/defcon', label: 'DEFCON', hint: 'Niveau d\'alerte affiché en haut du site.' },
+    { perm: 'defcon.manage', href: '/agent/defcon', label: 'DEFCON', hint: 'Niveau d\'alerte affiché en haut du site.' },
     { perm: 'announcements.manage', href: '/admin/annonces', label: 'Annonces', hint: 'Publier et modérer les annonces.' },
     { perm: 'pages.manage', href: '/admin/documents', label: 'Documents', hint: 'Miranda, codes radio et autres documents.' },
     { perm: 'users.manage', href: '/admin/comptes', label: 'Comptes', hint: 'Créer les agents, gérer leurs grades et accès.' },

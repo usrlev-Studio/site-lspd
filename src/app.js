@@ -9,6 +9,7 @@ import { enforceAccountGates, exposePermissions } from './authz/middleware.js';
 import { createLimiter } from './auth/rateLimit.js';
 import { authRoutes } from './auth/routes.js';
 import { agentRoutes } from './routes/agent.js';
+import { defconRoutes } from './routes/defcon.js';
 import { accountRoutes } from './routes/account.js';
 import { mediaRoutes } from './routes/media.js';
 import { publicRoutes } from './routes/public.js';
@@ -97,6 +98,7 @@ export function createApp({ db, config, routes }) {
     pageLimiter: createLimiter({ limit: 60 }) }));
   app.use(publicRoutes());
   app.use(agentRoutes());
+  app.use(defconRoutes());
   app.use(accountRoutes());
   app.use(mediaRoutes());
   app.use(adminRoutes());

@@ -43,6 +43,7 @@ const ACTION_LABELS = {
   'page.delete': 'Suppression de document',
   'user.create': 'Création de compte',
   'user.update': 'Modification de compte',
+  'user.rank_change': 'Changement de grade',
   'user.deactivate': 'Désactivation de compte',
   'user.reactivate': 'Réactivation de compte',
   'user.reset_password': 'Réinitialisation du mot de passe',

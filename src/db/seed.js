@@ -99,8 +99,8 @@ const DEFAULT_DOCUMENTS = [
   { title: 'Codes radio', body_md: RADIO_CODES },
 ];
 
-// Le haut de la hiérarchie a tout, sauf la gestion des absences (attribuée explicitement).
-const DEFAULT_TOP_PERMISSIONS = PERMISSIONS.filter((p) => p !== 'absences.manage');
+// Le haut de la hiérarchie a tout, sauf les permissions ajoutées depuis (attribuées explicitement).
+const DEFAULT_TOP_PERMISSIONS = PERMISSIONS.filter((p) => p !== 'absences.manage' && p !== 'users.rank');
 
 export function seedDefaults(db) {
   const insert = db.prepare('INSERT INTO ranks (name, position, permissions) VALUES (?, ?, ?)');
