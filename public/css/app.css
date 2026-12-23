@@ -112,6 +112,10 @@ main.container { flex: 1; padding-top: 2.5rem; padding-bottom: 4rem; }
 .nav .nav-menu-list a, .nav .nav-menu-list .link-button { display: block; width: 100%; padding: 0.55rem 0.75rem; color: var(--ink);
   text-align: left; }
 .nav .nav-menu-list a:hover, .nav .nav-menu-list .link-button:hover { background: var(--surface-alt); color: var(--navy); }
+/* Administration : premier lien, en bouton plein pour le distinguer des liens courants. */
+.nav .nav-menu-list .nav-menu-admin { margin-bottom: 0.3rem; background: var(--navy); color: #fff; font-weight: 700;
+  border-radius: var(--radius-small); }
+.nav .nav-menu-list .nav-menu-admin:hover { background: var(--navy-light); color: #fff; }
 .nav-menu-list .inline-form { display: block; margin-top: 0.3rem; padding-top: 0.3rem; border-top: 1px solid var(--line); }
 .site-header .nav-menu-list :focus-visible { outline-color: var(--focus); }
 /* Ouverture et fermeture en douceur : la liste glisse et apparaît en fondu ; le contenu du <details> reste affiché
@@ -585,6 +589,8 @@ body:has(.modal-layer) { overflow: hidden; }
   .nav-menu-list { position: static; min-width: 0; padding: 0; background: none; border-radius: 0; box-shadow: none; }
   .nav .nav-menu-list a, .nav .nav-menu-list .link-button { padding: 0.75rem 0.25rem; color: #fff; }
   .nav .nav-menu-list a:hover, .nav .nav-menu-list .link-button:hover { background: rgb(255 255 255 / 0.12); color: #fff; }
+  .nav .nav-menu-list .nav-menu-admin { margin: 0.25rem 0; padding: 0.75rem 1rem; background: #fff; color: var(--navy); }
+  .nav .nav-menu-list .nav-menu-admin:hover { background: var(--surface-alt); color: var(--navy); }
   .nav-menu-list .inline-form { margin: 0; padding: 0; border: 0; }
   .site-header .nav-menu-list :focus-visible { outline-color: #fff; }
   /* Sur mobile, la liste est dans le flux : on anime aussi sa hauteur. */

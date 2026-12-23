@@ -35,9 +35,9 @@
         <details class="nav-menu">
           <summary class="nav-cta">Mon espace</summary>
           <div class="nav-menu-list">
+            <% if (can("admin.access")) { %><a class="nav-menu-admin" href="/admin">Administration</a><% } %>
             <a href="/agent">Espace agent</a>
             <a href="/agent/absences">Absences</a>
-            <% if (can("admin.access")) { %><a href="/admin">Administration</a><% } %>
             <a href="/compte">Mon compte</a>
             <form class="inline-form" method="post" action="/deconnexion">
               <input type="hidden" name="_csrf" value="<%= locals.csrfToken %>">
