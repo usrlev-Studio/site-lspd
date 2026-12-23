@@ -149,14 +149,7 @@ main.container { flex: 1; padding-top: 2.5rem; padding-bottom: 4rem; }
   min-height: clamp(420px, 62vh, 600px); }
 .banner-image { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 55% 65%; }
 .banner::after { content: ""; position: absolute; inset: 0; z-index: -1;
-  background:
-    linear-gradient(to bottom, transparent 62%,
-      rgb(23 58 102 / 0.3) 72%,
-      rgb(52 92 145 / 0.55) 81%,
-      rgb(118 152 198 / 0.78) 89%,
-      rgb(190 209 233 / 0.94) 95%,
-      var(--paper) 100%),
-    linear-gradient(100deg, rgb(7 24 48 / 0.9) 0%, rgb(7 24 48 / 0.72) 45%, rgb(7 24 48 / 0.25) 100%); }
+  background: linear-gradient(100deg, rgb(7 24 48 / 0.9) 0%, rgb(7 24 48 / 0.72) 45%, rgb(7 24 48 / 0.25) 100%); }
 .banner-content { padding-top: 3.5rem; padding-bottom: 10rem; text-align: center; }
 .banner h1 { margin: 0; color: #fff; font-family: "Unbounded", var(--font); font-stretch: normal; font-weight: 800;
   font-size: clamp(2rem, 5vw, 4rem); line-height: 1.05; letter-spacing: 0; word-spacing: normal; }
