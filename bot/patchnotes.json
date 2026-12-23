@@ -70,5 +70,14 @@
     "items": [
       "La photo du commissariat n'a plus de fondu bleu en bas : elle s'arrête net sur le bandeau Actualités."
     ]
+  },
+  {
+    "id": "2026-12-23-7",
+    "date": "2026-12-23",
+    "title": "Nouvelle page de connexion",
+    "items": [
+      "La page de connexion est refaite : la photo du commissariat à gauche, le formulaire à droite.",
+      "Juste après la connexion, l'espace agent apparaît avec un balayage de droite à gauche."
+    ]
   }
 ]

@@ -28,6 +28,13 @@ async function login(page, email, password) {
   await page.getByLabel('Identifiant', { exact: true }).fill(email);
   await page.getByLabel('Mot de passe').fill(password);
   await page.getByRole('button', { name: 'Se connecter' }).click();
+  await page.waitForURL((url) => url.pathname !== '/connexion');
+  await settle(page);
+}
+
+// Attend la fin de la transition entre pages : redimensionner pendant une transition l'interrompt (erreur de page).
+async function settle(page) {
+  await page.waitForFunction(() => !document.documentElement.matches(':active-view-transition'));
 }
 
 test('Founder : connexion, 2FA, création d\'un Sergeant I, annonce publique avec image', async ({ page }) => {
@@ -198,6 +205,7 @@ test.describe('absences : mes demandes pour tous, planning pour les gestionnaire
     await expect(page).toHaveURL(/\/agent\/absences\/planning$/);
     await expect(page.locator('table.planning')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Absents aujourd\'hui' })).toBeHidden();
+    await settle(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.locator('table.planning')).toBeHidden();
     await expect(page.getByRole('heading', { name: 'Absents aujourd\'hui' })).toBeVisible();

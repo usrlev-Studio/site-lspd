@@ -298,6 +298,25 @@ main.container { flex: 1; padding-top: 2.5rem; padding-bottom: 4rem; }
 .form-card fieldset.permissions legend { padding: 0; font-size: 0.9rem; font-weight: 600; }
 .form-error { color: var(--red-dark); margin: 0.75rem 0 0; }
 
+/* Connexion : photo du commissariat à gauche, formulaire blanc à droite (une colonne sur mobile). */
+.home:has(> .login) { padding-bottom: 0; }
+.login { flex: 1; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); min-height: clamp(520px, 72vh, 720px); }
+.login-photo { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: flex-end;
+  overflow: hidden; padding: 3rem clamp(1.5rem, 5vw, 4rem); color: #fff; }
+.login-photo-image { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover;
+  object-position: 55% 60%; }
+.login-photo::after { content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(100deg, rgb(7 24 48 / 0.9), rgb(7 24 48 / 0.55)); }
+.login-seal { width: 72px; height: 72px; margin-bottom: 1.25rem; }
+.login-photo-title { margin: 0; font-family: "Unbounded", var(--font); font-stretch: normal; font-weight: 800;
+  font-size: clamp(1.9rem, 3.4vw, 2.6rem); line-height: 1.1; }
+.login-photo-sub { margin: 0.8rem 0 0; max-width: 32ch; color: #dbe6f5; font-size: 1.1rem; }
+.login-side { display: flex; align-items: center; justify-content: center; padding: 3rem clamp(1.5rem, 5vw, 4rem);
+  background: var(--surface); border-top: 4px solid var(--red); }
+.form-card.login-form { width: 100%; max-width: 420px; margin: 0; padding: 0; }
+.login-form h1 { font-family: "Unbounded", var(--font); font-stretch: normal; font-size: 2rem; letter-spacing: 0; }
+.login-help { margin: 1.25rem 0 0; color: var(--soft); font-size: 0.9rem; }
+
 .button { display: inline-block; margin-top: 1.5rem; padding: 0.75rem 1.35rem; background: var(--navy); color: #fff;
   border: 0; border-radius: var(--radius-small); font: inherit; font-weight: 700; cursor: pointer; text-align: center; }
 .button:hover { background: var(--navy-light); text-decoration: none; }
@@ -569,6 +588,10 @@ body:has(.modal-layer) { overflow: hidden; }
 }
 
 @media (max-width: 860px) {
+  .login { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .login-photo { min-height: 240px; padding: 2rem 1.5rem; }
+  .login-seal { width: 56px; height: 56px; margin-bottom: 1rem; }
+  .login-side { padding: 2.5rem 1.5rem 3rem; }
   .header-inner { justify-content: space-between; gap: 1rem; min-height: 58px; }
   .brand img { width: 38px; height: 38px; }
   .menu-toggle { display: block; position: absolute; opacity: 0; width: 1px; height: 1px; }
@@ -669,6 +692,18 @@ body:has(.modal-layer) { overflow: hidden; }
 ::view-transition-new(root) { animation: page-in 0.3s 0.1s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 @keyframes page-out { to { opacity: 0; transform: translateY(-6px); } }
 @keyframes page-in { from { opacity: 0; transform: translateY(14px); } }
+/* Arrivée dans l'espace agent juste après la connexion (html[data-welcome]) : rien ne bouge, un bord net file de
+   droite à gauche et dévoile la page agent, suivi d'une ombre noire floue (.welcome-edge, hors écran en temps normal) ;
+   une éventuelle fenêtre 2FA apparaît ensuite. */
+.welcome-edge { view-transition-name: welcome-edge; position: fixed; top: 0; left: -80px; width: 56px; height: 100vh;
+  pointer-events: none; background: linear-gradient(to left, rgb(0 0 0 / 0.5), rgb(0 0 0 / 0.18) 45%, transparent); }
+html[data-welcome]::view-transition-old(root) { animation: none; }
+html[data-welcome]::view-transition-new(root) { animation: welcome-reveal 0.75s cubic-bezier(0.7, 0, 0.3, 1) both; }
+html[data-welcome]::view-transition-group(welcome-edge) { animation: welcome-edge 0.75s cubic-bezier(0.7, 0, 0.3, 1) both; }
+html[data-welcome]::view-transition-new(welcome-edge) { animation: none; }
+html[data-welcome]::view-transition-new(modal-layer) { animation: page-in 0.3s 0.75s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes welcome-reveal { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
+@keyframes welcome-edge { from { transform: translateX(calc(100vw - 56px)); } to { transform: translateX(-56px); } }
 
 @media (prefers-reduced-motion: reduce) {
   @view-transition { navigation: none; }

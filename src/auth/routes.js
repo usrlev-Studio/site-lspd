@@ -8,6 +8,7 @@ import { setFlash } from './flash.js';
 import { toEmail } from './login-id.js';
 import { logAudit } from '../models/audit.js';
 import { suggest2fa } from '../authz/middleware.js';
+import { markWelcome } from './welcome.js';
 
 const GENERIC_ERROR = 'Identifiants invalides.';
 const GENERIC_2FA_ERROR = 'Code invalide.';
@@ -45,7 +46,7 @@ export function authRoutes({ loginLimiter, twoFactorLimiter, pageLimiter }) {
     if (req.user) return res.redirect('/agent');
     if (!req.session) startSession(req, res, { state: 'anon' });
     if (req.query.session === 'expiree') setFlash(req, 'error', 'Session expirée, reconnectez-vous.');
-    return res.page('auth/login', { title: 'Connexion' });
+    return res.page('auth/login', { title: 'Connexion', wide: true });
   });
 
   router.post('/connexion', loginLimiter, async (req, res, next) => {
@@ -54,7 +55,7 @@ export function authRoutes({ loginLimiter, twoFactorLimiter, pageLimiter }) {
       const typed = req.body?.email;
       const user = await checkCredentials(db, toEmail(typed), req.body?.password, req.ip);
       if (!user) {
-        return res.page('auth/login', { title: 'Connexion', error: GENERIC_ERROR,
+        return res.page('auth/login', { title: 'Connexion', wide: true, error: GENERIC_ERROR,
           email: typeof typed === 'string' ? typed.slice(0, MAX_EMAIL) : '' }, 401);
       }
       const sessionUser = loadSessionUser(db, user.id);
@@ -62,6 +63,7 @@ export function authRoutes({ loginLimiter, twoFactorLimiter, pageLimiter }) {
       startSession(req, res, { userId: user.id, state: needs2fa ? 'pending_2fa' : 'authenticated' });
       logAudit(db, { actorId: user.id, action: 'auth.login', ip: req.ip });
       if (needs2fa) return res.redirect('/connexion/2fa');
+      markWelcome(req, res);
       return res.redirect(suggest2fa(sessionUser) ? '/compte/2fa/activer' : '/agent');
     } catch (err) {
       return next(err);
@@ -88,6 +90,7 @@ export function authRoutes({ loginLimiter, twoFactorLimiter, pageLimiter }) {
       }
       startSession(req, res, { userId: user.id, state: 'authenticated' });
       logAudit(db, { actorId: user.id, action: 'auth.2fa', ip: req.ip });
+      markWelcome(req, res);
       return res.redirect('/agent');
     } catch (err) {
       return next(err);

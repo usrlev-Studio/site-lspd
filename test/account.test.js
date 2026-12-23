@@ -84,6 +84,37 @@ test('agent sans admin.access ni 2FA : connexion directe vers /agent', async () 
   assert.equal((await loginLocation(app, await createTestUser(db))).location, '/agent');
 });
 
+test('balayage d\'arrivée : joué une seule fois après la connexion, jamais sur une visite normale', async () => {
+  const { app, db, config } = makeApp();
+  const { agent } = await loginLocation(app, await createTestUser(db));
+  const first = await agent.get('/agent');
+  assert.match(first.text, /<html lang="fr" data-welcome>/);
+  assert.match(first.text, /<div class="welcome-edge" aria-hidden="true"><\/div>/);
+  assert.match(first.headers['set-cookie'].join(';'), /lspd_welcome=;/);
+  assert.doesNotMatch((await agent.get('/agent')).text, /data-welcome/);
+  // Échec de connexion : pas de marqueur.
+  const failed = request.agent(app);
+  const page = await failed.get('/connexion');
+  const bad = await failed.post('/connexion').type('form').send({ _csrf: csrfFrom(page), email: 'x@lspd.gov', password: 'faux' });
+  assert.equal(bad.status, 401);
+  assert.doesNotMatch(String(bad.headers['set-cookie'] ?? ''), /lspd_welcome/);
+  // Avec 2FA : marqueur posé seulement après le second facteur.
+  const u = await createTestUser(db);
+  const secret = enrollTotp(db, config, u.id);
+  const twofa = request.agent(app);
+  const p2 = await twofa.get('/connexion');
+  const step1 = await twofa.post('/connexion').type('form').send({ _csrf: csrfFrom(p2), email: u.email, password: u.password });
+  assert.doesNotMatch(String(step1.headers['set-cookie']), /lspd_welcome/);
+  await postForm(twofa, '/connexion/2fa', '/connexion/2fa', { code: totpCode(secret) });
+  assert.match((await twofa.get('/agent')).text, /data-welcome/);
+  // Activation 2FA proposée à la connexion : balayage sous la fenêtre, une seule fois.
+  const admin = await loginLocation(app, await createTestUser(db, { staff_role: 'admin' }));
+  assert.equal(admin.location, '/compte/2fa/activer');
+  assert.match((await admin.agent.get('/compte/2fa/activer')).text, /data-welcome/);
+  assert.doesNotMatch((await admin.agent.get('/compte/2fa/activer')).text, /data-welcome/);
+  assert.doesNotMatch((await admin.agent.get('/agent')).text, /data-welcome/);
+});
+
 test('activation 2FA : QR, mauvais code gardé en attente, bon code → codes de secours, accès rendu', async () => {
   const { app, db, config } = makeApp();
   const admin = await createTestUser(db, { staff_role: 'admin' });

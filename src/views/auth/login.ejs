@@ -1,12 +1,25 @@
-<section class="card form-card">
-  <h1>Connexion</h1>
-  <% if (locals.error) { %><p class="form-error" role="alert"><%= error %></p><% } %>
-  <form method="post" action="/connexion">
-    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-    <label for="email">Identifiant</label>
-    <%- include('../partials/login-id-input', { value: locals.email || '' }) %>
-    <label for="password">Mot de passe</label>
-    <input id="password" name="password" type="password" maxlength="128" autocomplete="current-password" required>
-    <button type="submit" class="button">Se connecter</button>
-  </form>
+<section class="login" aria-labelledby="login-title">
+  <div class="login-photo">
+    <img class="login-photo-image" src="/img/commissariat-1280.webp"
+      srcset="/img/commissariat-720.webp 720w, /img/commissariat-1280.webp 1280w, /img/commissariat-2400.webp 2400w"
+      sizes="(max-width: 860px) 100vw, 52vw" alt="" width="2400" height="1273">
+    <img class="login-seal" src="/img/logo-lspd.webp" alt="" width="72" height="72">
+    <p class="login-photo-title">Espace agent</p>
+    <p class="login-photo-sub">Accès réservé aux agents du Los Santos Police Department.</p>
+  </div>
+  <div class="login-side">
+    <div class="form-card login-form">
+      <h1 id="login-title">Connexion</h1>
+      <% if (locals.error) { %><p class="form-error" role="alert"><%= error %></p><% } %>
+      <form method="post" action="/connexion">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <label for="email">Identifiant</label>
+        <%- include('../partials/login-id-input', { value: locals.email || '' }) %>
+        <label for="password">Mot de passe</label>
+        <input id="password" name="password" type="password" maxlength="128" autocomplete="current-password" required>
+        <button type="submit" class="button">Se connecter</button>
+      </form>
+      <p class="login-help">Identifiants perdus ? Adressez-vous à votre supérieur.</p>
+    </div>
+  </div>
 </section>

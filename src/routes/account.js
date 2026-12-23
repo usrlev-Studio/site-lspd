@@ -3,6 +3,7 @@ import { requireAuth, suggest2fa } from '../authz/middleware.js';
 import { hashPassword, verifyPassword, verifyDummy, validateNewPassword } from '../auth/passwords.js';
 import { reserveAttempt, confirmSuccess } from '../auth/lockout.js';
 import { setFlash } from '../auth/flash.js';
+import { takeWelcome } from '../auth/welcome.js';
 import { destroyUserSessions, setPendingTotp } from '../auth/sessions.js';
 import { describeSecret, decryptSecret, encryptSecret, enableTotp, disableTotp, generateBackupCodes,
   generateTotpSetup } from '../auth/totp.js';
@@ -90,6 +91,7 @@ export function accountRoutes() {
     try {
       const { config } = req.app.locals;
       if (req.user.totp_enabled) return res.redirect('/compte');
+      res.locals.welcome = takeWelcome(req, res); // juste après la connexion : balayage sous la fenêtre
       const pending = pendingSecret(req);
       if (pending) return setupPage(req, res, await describeSecret(req.user.email, pending));
       const setup = await generateTotpSetup(req.user.email);

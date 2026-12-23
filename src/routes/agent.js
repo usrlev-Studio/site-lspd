@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { requireAuth, requirePermission } from '../authz/middleware.js';
 import { canAssignRank, canManageUser, canReadPage, hasPermission } from '../authz/permissions.js';
 import { setFlash } from '../auth/flash.js';
+import { takeWelcome } from '../auth/welcome.js';
 import { destroyUserSessions } from '../auth/sessions.js';
 import { ABSENCE_MAX_DAYS, ABSENCE_REASON_MAX, addDays, createAbsence, deleteAbsence, findAbsence, formatDay,
   listApprovedInRange, listOwnAbsences, monthKey, monthLabel, parseMonth, planningRows, todayParis,
@@ -49,7 +50,7 @@ export const agentHomeLocals = (db) => ({ wide: true, news: latestAnnouncements(
 export function agentRoutes() {
   const router = Router();
   router.get('/agent', requireAuth, (req, res) => {
-    res.page('agent/home', { title: 'Espace agent', ...agentHomeLocals(req.app.locals.db) });
+    res.page('agent/home', { title: 'Espace agent', ...agentHomeLocals(req.app.locals.db), welcome: takeWelcome(req, res) });
   });
   // Le rôle staff et l'email ne quittent jamais la requête : seules les colonnes d'affichage sont copiées.
   // Avec users.rank, les agents gérables reçoivent leur id et la liste des grades que l'on peut attribuer.
