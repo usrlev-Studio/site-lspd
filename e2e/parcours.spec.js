@@ -99,7 +99,7 @@ test('Founder : connexion, 2FA, création d\'un Sergeant I, annonce publique ave
 
 test('visiteur : accueil, encart Actualités puis détail d\'une annonce publique', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Protéger et servir Los Santos' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Votre sécurité, notre devoir' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Administration' })).toHaveCount(0);
   // Encart : une seule actualité visible à la fois (la plus récente d'abord), flèches pour naviguer.
   const news = page.getByRole('region', { name: 'Actualités' });

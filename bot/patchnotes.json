@@ -51,5 +51,16 @@
       "Les grades sans agent prennent moins de place.",
       "Changer un grade : un bouton crayon sur la carte de l'agent ouvre une petite fenêtre."
     ]
+  },
+  {
+    "id": "2026-12-23-5",
+    "date": "2026-12-23",
+    "title": "Nouvelle page d'accueil",
+    "items": [
+      "Nouveau grand titre sur la photo : « Votre sécurité, notre devoir ».",
+      "Actualités : un bandeau façon flash info juste sous la photo, une actualité à la fois, avec des flèches pour naviguer.",
+      "Le mot du Chief Harley Ross, écrit à la main, à côté de son portrait.",
+      "Rejoindre le LSPD et Urgences et contacts : réunis en bas de page, sur deux colonnes (étapes pour postuler, 911, 311 et commissariat de Mission Row)."
+    ]
   }
 ]

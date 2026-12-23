@@ -18,9 +18,12 @@ test('GET / renvoie 200 avec les en-têtes de sécurité', async () => {
   assert.match(res.headers['strict-transport-security'], /max-age=/);
   assert.match(res.text, /class="news-box"/);
   assert.match(res.text, /Aucune actualité pour le moment/);
-  assert.match(res.text, /Protéger et servir Los Santos/);
-  assert.match(res.text, /<h2 id="chief-title">Le mot du Chief<\/h2>/);
-  assert.match(res.text, /<p class="chief-sign"><strong>Harley Ross<\/strong> Chief of Police<\/p>/);
+  assert.match(res.text, /<h1>Votre sécurité, notre devoir<\/h1>/);
+  assert.match(res.text, /<h2 class="visually-hidden" id="chief-title">Le mot du Chief<\/h2>/);
+  assert.match(res.text, /<figcaption class="chief-sign"><strong>Harley Ross<\/strong> <span>Chief of Police<\/span><\/figcaption>/);
+  // Les liens du menu (Recrutement, Contact, Urgence : 911) pointent vers ces ancres de l'accueil.
+  assert.match(res.text, /id="recrutement"/);
+  assert.match(res.text, /id="contact"/);
 });
 
 test('CSS versionné par empreinte : l\'URL change avec le contenu, le fichier reste servi', async () => {
@@ -48,6 +51,12 @@ test('la police du site est servie localement (aucune ressource externe)', async
   assert.equal(font.headers['content-type'], 'font/woff2');
   const css = await request(app).get('/css/app.css');
   assert.match(css.text, /url\("\/fonts\/archivo-variable\.woff2"\)/);
+  for (const name of ['unbounded-variable', 'caveat-variable']) {
+    assert.match(css.text, new RegExp(`url\\("/fonts/${name}\\.woff2"\\)`));
+    const file = await request(app).get(`/fonts/${name}.woff2`);
+    assert.equal(file.status, 200);
+    assert.equal(file.headers['content-type'], 'font/woff2');
+  }
   assert.doesNotMatch(css.text, /https?:\/\//);
 });
 

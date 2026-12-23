@@ -6,6 +6,20 @@
   font-stretch: 62% 125%;
   font-display: swap;
 }
+/* Polices de l'accueil (SIL OFL 1.1, voir /fonts/OFL-unbounded.txt et /fonts/OFL-caveat.txt) :
+   Unbounded pour le grand titre et les numéros, Caveat pour le mot du Chief écrit à la main. */
+@font-face {
+  font-family: "Unbounded";
+  src: url("/fonts/unbounded-variable.woff2") format("woff2");
+  font-weight: 200 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Caveat";
+  src: url("/fonts/caveat-variable.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
 
 /* Thème clair institutionnel : bleu marine du département, bleu vif en accent, rouge réservé aux urgences. */
 :root {
@@ -131,8 +145,8 @@ main.container { flex: 1; padding-top: 2.5rem; padding-bottom: 4rem; }
 /* Accueil : photo du commissariat sous l'en-tête, voile marine pour le texte, bas fondu vers le fond de page. */
 .home { flex: 1; display: flex; flex-direction: column; padding-bottom: 4rem; }
 .home > .flash { width: min(100% - 3rem, 1132px); margin: 1.5rem auto 0; }
-.banner { position: relative; isolation: isolate; display: flex; align-items: flex-end; overflow: hidden;
-  min-height: clamp(480px, 74vh, 720px); }
+.banner { position: relative; isolation: isolate; display: flex; align-items: center; overflow: hidden;
+  min-height: clamp(420px, 62vh, 600px); }
 .banner-image { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 55% 65%; }
 .banner::after { content: ""; position: absolute; inset: 0; z-index: -1;
   background:
@@ -143,49 +157,43 @@ main.container { flex: 1; padding-top: 2.5rem; padding-bottom: 4rem; }
       rgb(190 209 233 / 0.94) 95%,
       var(--paper) 100%),
     linear-gradient(100deg, rgb(7 24 48 / 0.9) 0%, rgb(7 24 48 / 0.72) 45%, rgb(7 24 48 / 0.25) 100%); }
-.banner-content { display: grid; grid-template-columns: 1fr auto; align-items: end; column-gap: 3rem;
-  padding-top: 6rem; padding-bottom: 8rem; }
-.banner h1 { color: #fff; font-size: clamp(2.75rem, 7vw, 5rem); font-stretch: 62%; font-weight: 900; line-height: 0.95;
-  word-spacing: 0.1em; margin: 0; }
-.banner .lead { max-width: 46ch; margin: 1.25rem 0 0; color: #dbe3ee; }
-.banner :focus-visible { outline-color: #fff; }
-.hero-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.75rem; }
-.hero-actions .button { margin: 0; }
-.banner .button:not(.button-ghost) { background: #fff; color: var(--navy); }
-.banner .button:not(.button-ghost):hover { background: #d6e4f7; }
-.button-ghost { background: transparent; color: #fff; box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.75); }
-.button-ghost:hover { background: rgb(255 255 255 / 0.12); }
+.banner-content { padding-top: 3.5rem; padding-bottom: 10rem; text-align: center; }
+.banner h1 { margin: 0; color: #fff; font-family: "Unbounded", var(--font); font-stretch: normal; font-weight: 800;
+  font-size: clamp(2rem, 5vw, 4rem); line-height: 1.05; letter-spacing: 0; word-spacing: normal; }
+.banner-sub { margin: 1.1rem 0 0; color: #dbe6f5; font-size: 1.25rem; }
 
-/* Encart Actualités : bulletin bleu en bas à droite de la photo, une annonce à la fois (news-ticker.js). */
-.news-box { position: relative; width: 380px; overflow: hidden; color: #fff; border-radius: var(--radius);
-  background: linear-gradient(150deg, #2160b0 0%, #194a8c 45%, #0e2a52 100%);
-  box-shadow: 0 22px 50px rgb(7 24 48 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.2); }
+/* Bandeau Actualités sous la photo, façon flash info : étiquette rouge, une annonce à la fois (news-ticker.js).
+   L'étiquette rouge déborde jusqu'au bord gauche de l'écran ; sans JavaScript, toutes les annonces restent listées. */
+.news-box { position: relative; overflow: hidden; background: var(--navy); color: #fff; }
 .news-box a { color: #fff; }
 .news-box :focus-visible { outline-color: #fff; }
-.news-head { display: flex; align-items: center; gap: 0.65rem; padding: 0.8rem 1.25rem;
-  background: rgb(0 0 0 / 0.22); border-bottom: 1px solid rgb(255 255 255 / 0.14); }
+.news-inner { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
+.news-head { position: relative; isolation: isolate; display: flex; align-items: center; gap: 0.75rem; padding: 1rem 2rem 1rem 0; background: var(--red); }
+.news-head::before { content: ""; position: absolute; top: 0; bottom: 0; right: 100%; z-index: -1; width: 100vw; background: var(--red); }
 /* Point « en direct » : une onde blanche s'en échappe en boucle. */
 .news-light { position: relative; flex: none; width: 10px; height: 10px; border-radius: 50%; background: #fff; }
 .news-light::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: #fff;
   animation: news-pulse 1.8s ease-out infinite; }
 @keyframes news-pulse { from { transform: scale(1); opacity: 0.7; } to { transform: scale(2.8); opacity: 0; } }
-.news-box-title { margin: 0; color: #fff; font-size: 1.2rem; }
-.news-list { list-style: none; margin: 0; padding: 1.15rem 1.25rem 0.5rem; }
-.news-list li + li { margin-top: 1rem; }
-.news-list a { display: block; }
+.news-box-title { margin: 0; color: #fff; font-family: "Unbounded", var(--font); font-stretch: normal; font-weight: 700;
+  font-size: 1.05rem; letter-spacing: 0; word-spacing: normal; }
+.news-list { align-self: center; list-style: none; margin: 0; padding: 1.1rem 2rem; }
+.news-list li + li { margin-top: 0.6rem; }
+.news-list a { display: flex; align-items: center; gap: 1rem; min-width: 0; }
 .news-list a:hover { text-decoration: none; }
 .news-list a:hover .news-headline { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
-.news-meta { display: flex; align-items: center; gap: 0.55rem; font-size: 0.8rem; color: #c9d8ee; font-variant-numeric: tabular-nums; }
+.news-meta { display: flex; flex: none; align-items: center; gap: 0.55rem; font-size: 0.8rem; color: #c9d8ee; font-variant-numeric: tabular-nums; }
 .news-kind { padding: 0.1rem 0.55rem; border-radius: 999px; background: rgb(255 255 255 / 0.18); color: #fff; font-weight: 600; }
-.news-headline { display: block; margin-top: 0.5rem; font-size: 1.5rem; font-stretch: 75%; font-weight: 800; line-height: 1.1;
-  text-wrap: balance; }
-.news-box-empty { margin: 0; padding: 1.15rem 1.25rem 0.5rem; color: #dce6f4; }
-.news-foot { display: flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1.25rem 1.15rem; }
-.news-all { margin-left: auto; font-size: 0.9rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.news-headline { display: block; min-width: 0; font-size: 1.5rem; font-stretch: 75%; font-weight: 800; line-height: 1.15;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.news-box-empty { align-self: center; margin: 0; padding: 1.1rem 2rem; color: #dce6f4; }
+.news-foot { display: flex; align-items: center; gap: 0.5rem; }
+.news-all { margin-left: 0.75rem; font-size: 0.9rem; font-weight: 600; white-space: nowrap; text-decoration: underline;
+  text-underline-offset: 3px; }
 .news-nav { display: grid; place-items: center; width: 34px; height: 34px; padding: 0 0 2px; border: 1px solid rgb(255 255 255 / 0.4);
-  border-radius: 50%; background: rgb(0 0 0 / 0.15); color: #fff; font: inherit; font-size: 1.25rem; line-height: 1; cursor: pointer; }
+  border-radius: 50%; background: none; color: #fff; font: inherit; font-size: 1.25rem; line-height: 1; cursor: pointer; }
 .news-nav:hover { background: rgb(255 255 255 / 0.18); }
-/* Une seule annonce visible : toutes dans la même cellule, l'encart garde la hauteur de la plus longue.
+/* Une seule annonce visible : toutes dans la même cellule, le bandeau garde la hauteur de la plus longue.
    Changement par glissement latéral : en attente à droite par défaut, à gauche avec .is-left. */
 .news-box.is-rotating .news-list { display: grid; overflow: hidden; }
 .news-box.is-rotating .news-list li { grid-area: 1 / 1; margin: 0; visibility: hidden; opacity: 0; transform: translateX(100%);
@@ -194,26 +202,13 @@ main.container { flex: 1; padding-top: 2.5rem; padding-bottom: 4rem; }
 .news-box.is-rotating .news-list li.is-current { visibility: visible; opacity: 1; transform: none; }
 .news-box.is-rotating .news-list li.is-placing { transition: none; }
 /* Barre de temps avant l'annonce suivante : sa fin déclenche la rotation, elle se met en pause au survol et au focus. */
-.news-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgb(0 0 0 / 0.25); }
+.news-progress { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: 3px; background: rgb(0 0 0 / 0.25); }
 .news-progress span { display: block; height: 100%; background: #fff; transform: scaleX(0); transform-origin: left; }
 .news-progress .is-running { animation: news-progress 6s linear forwards; }
 .news-box:hover .news-progress span, .news-box:focus-within .news-progress span { animation-play-state: paused; }
 @keyframes news-progress { to { transform: scaleX(1); } }
 
-/* Accès rapides : un seul bandeau découpé en quatre, qui remonte sur le bas fondu de la photo.
-   Les filets entre les cases sont le fond du bandeau, visible dans l'espace de 1px entre elles. */
-.services { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin-top: -4.5rem;
-  overflow: hidden; background: var(--line); border-radius: var(--radius); box-shadow: 0 14px 36px rgb(7 24 48 / 0.16); }
-.service { display: block; padding: 1.3rem 1.5rem 1.4rem; background: var(--surface); color: var(--soft);
-  box-shadow: inset 0 3px 0 var(--navy); transition: background-color 0.15s, box-shadow 0.15s; }
-.service:hover { text-decoration: none; background: var(--surface-alt); box-shadow: inset 0 3px 0 var(--accent); }
-.service strong { display: block; margin-bottom: 0.3rem; color: var(--navy); font-stretch: 75%; font-weight: 800; font-size: 1.3rem;
-  line-height: 1.15; }
-.service span { display: block; font-size: 0.93rem; line-height: 1.45; }
-.service-urgence { background: var(--red); color: #fde3e5; box-shadow: inset 0 3px 0 var(--red-dark); }
-.service-urgence:hover { background: var(--red-dark); box-shadow: inset 0 3px 0 var(--red-dark); }
-.service-urgence strong { color: #fff; }
-/* Tuiles d'accès des espaces agent et administration : même langage que le bandeau de l'accueil, sans icônes.
+/* Tuiles d'accès des espaces agent et administration, sans icônes.
    Chaque case trace son filet (ombre de 1px) : une case vide en fin de grille reste blanche, sans trou gris. */
 .quick-link { display: block; padding: 1.35rem 1.5rem 1.45rem; background: var(--surface); color: var(--soft);
   box-shadow: 0 0 0 1px var(--line); transition: background-color 0.15s, box-shadow 0.15s; }
@@ -222,56 +217,40 @@ main.container { flex: 1; padding-top: 2.5rem; padding-bottom: 4rem; }
   line-height: 1.15; }
 .quick-link span { display: block; font-size: 0.93rem; line-height: 1.45; }
 
-/* Sections de l'accueil */
-.home-section { margin-top: 5rem; }
-.section-head { max-width: 720px; margin-bottom: 2rem; }
-.section-head h2 { font-size: clamp(1.9rem, 3.5vw, 2.5rem); margin: 0 0 0.75rem; }
-.section-head h2::after { content: ""; display: block; width: 56px; height: 4px; margin-top: 0.85rem; background: var(--accent); }
-.section-head .lead { margin: 0; }
-.missions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem 2.5rem; }
-.mission { padding-top: 1.1rem; border-top: 3px solid var(--navy); }
-.mission h3 { margin: 0 0 0.5rem; font-size: 1.4rem; }
-.mission p { margin: 0; color: var(--soft); }
-.values { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; margin: 1.25rem 0 0;
-  padding: 1.4rem 1.6rem; background: var(--navy); color: #c9d4e4; border-radius: var(--radius); }
-.values li { padding-left: 1rem; border-left: 3px solid var(--accent); line-height: 1.45; }
-.values strong { display: block; color: #fff; font-stretch: 75%; font-weight: 800; font-size: 1.2rem; }
-.chief { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 3rem; align-items: start; }
-.chief-portrait { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; background: var(--navy);
-  border-bottom: 4px solid var(--accent); border-radius: var(--radius-small) var(--radius-small) 0 0; }
-.chief-quote { max-width: 62ch; margin: 0; color: var(--ink); font-size: 1.2rem; line-height: 1.6; }
-.chief-quote p { margin: 0 0 1rem; }
-.chief-sign { margin: 1.5rem 0 0; color: var(--soft); }
-.chief-sign strong { display: block; color: var(--navy); font-stretch: 75%; font-weight: 800; font-size: 1.4rem; }
+/* Mot du Chief : portrait encadré de noir à gauche, citation écrite à la main (Caveat) à droite. */
+.chief { display: flex; justify-content: center; align-items: center; gap: 2.75rem; padding-top: 4.5rem; padding-bottom: 4rem; }
+.chief-portrait { flex: none; width: 215px; height: 269px; object-fit: cover; object-position: 50% 20%; border: 3px solid #000;
+  box-shadow: 0 10px 30px rgb(12 35 64 / 0.18); }
+.chief-note { max-width: 40rem; margin: 0; color: var(--navy); font-family: "Caveat", cursive; transform: rotate(-1.2deg); }
+.chief-quote { margin: 0; font-size: 2.375rem; font-weight: 500; line-height: 1.15; }
+.chief-quote p { margin: 0; }
+.chief-sign { margin-top: 0.6rem; text-align: right; }
+.chief-sign strong { display: block; font-size: 2.5rem; font-weight: 700; line-height: 1.1; }
+.chief-sign span { display: block; color: var(--soft); font-family: var(--font); font-size: 0.875rem; transform: rotate(1.2deg); }
 
-.recruit { margin-top: 5rem; padding: 4.5rem 0; background: var(--navy); color: #c9d4e4; }
-.recruit-inner { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3rem; align-items: start; }
-.recruit h2 { color: #fff; font-size: clamp(1.9rem, 3.5vw, 2.5rem); margin: 0 0 0.75rem; }
-.recruit .lead { color: #dbe3ee; margin: 0; }
-.recruit .button { background: #fff; color: var(--navy); }
-.recruit .button:hover { background: #d6e4f7; }
-.recruit :focus-visible { outline-color: #fff; }
-.checklist { list-style: none; margin: 1.5rem 0 0; padding: 0; }
-.checklist li { position: relative; padding: 0.4rem 0 0.4rem 2rem; color: #fff; }
-.checklist li::before { content: ""; position: absolute; left: 0.2rem; top: 0.72rem; width: 0.9rem; height: 0.5rem;
-  border-left: 3px solid var(--accent); border-bottom: 3px solid var(--accent); transform: rotate(-45deg); }
-.steps-card { padding: 1.75rem; background: rgb(255 255 255 / 0.06); border: 1px solid rgb(255 255 255 / 0.14); border-radius: var(--radius); }
-.steps-card h3 { color: #fff; margin: 0 0 1.25rem; font-size: 1.4rem; }
-.steps { list-style: none; counter-reset: step; margin: 0; padding: 0; }
-.steps li { counter-increment: step; position: relative; padding: 0 0 1.25rem 3.25rem; line-height: 1.45; }
-.steps li:last-child { padding-bottom: 0; }
-.steps li::before { content: counter(step); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 2.25rem;
-  height: 2.25rem; border-radius: 50%; background: #fff; color: var(--navy); font-weight: 800; }
-.steps strong { display: block; color: #fff; }
-
-.contacts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; }
-.contact-card { padding: 1.6rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
-.contact-card h3 { margin: 0 0 0.5rem; }
-.contact-card p { margin: 0.35rem 0 0; color: var(--soft); }
-.contact-card .contact-number { color: var(--navy); font-stretch: 62%; font-weight: 900; font-size: 3rem; line-height: 1; }
-.contact-emergency { background: var(--red); border-color: var(--red); }
-.contact-emergency h3, .contact-emergency .contact-number { color: #fff; }
-.contact-emergency p { color: #ffe1e3; }
+/* Recrutement et contacts : deux colonnes plates séparées par un filet, sans cartes. */
+.home-info { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border-top: 1px solid #b9c4d4;
+  border-bottom: 1px solid #b9c4d4; }
+.home-info-col { padding: 2.5rem 3rem 2.5rem 0; }
+.home-info-col + .home-info-col { padding: 2.5rem 0 2.5rem 3rem; border-left: 1px solid #b9c4d4; }
+.home-info h2 { margin: 0 0 0.75rem; font-size: 2rem; }
+.home-info-lead { max-width: 52ch; margin: 0; color: var(--soft); }
+.join-steps { list-style: none; counter-reset: step; margin: 1.5rem 0 0; padding: 0; }
+.join-steps li { counter-increment: step; display: grid; grid-template-columns: 2.25rem minmax(0, 1fr); padding: 0.7rem 0;
+  border-top: 1px solid #b9c4d4; color: var(--soft); line-height: 1.45; }
+.join-steps li::before { content: counter(step); grid-row: span 2; color: var(--accent); font-family: "Unbounded", var(--font);
+  font-weight: 800; font-size: 1.2rem; line-height: 1.2; }
+.join-steps strong { color: var(--navy); }
+.button.button-red { background: var(--red); }
+.button.button-red:hover { background: var(--red-dark); }
+.contact-list { margin: 0; }
+.contact-list > div { padding: 1rem 0; border-top: 1px solid #b9c4d4; }
+.contact-list > div:first-child { padding-top: 0.25rem; border-top: 0; }
+.contact-list dt { display: flex; align-items: baseline; gap: 0.75rem; color: var(--navy); font-stretch: 75%; font-weight: 800;
+  font-size: 1.3rem; line-height: 1.2; }
+.contact-number { font-family: "Unbounded", var(--font); font-stretch: normal; font-weight: 800; font-size: 2.5rem; line-height: 1; }
+.contact-emergency dt { color: var(--red); }
+.contact-list dd { margin: 0.4rem 0 0; color: var(--soft); }
 
 /* Pages intérieures */
 .lead { color: var(--soft); font-size: 1.15rem; max-width: 60ch; }
@@ -592,7 +571,6 @@ body:has(.modal-layer) { overflow: hidden; }
 @media (max-width: 1080px) {
   .brand-name { font-size: 1.2rem; }
   .nav a, .nav .link-button { padding: 0.5rem 0.6rem; }
-  .services { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .agent-body { grid-template-columns: 1fr; }
   .agent-body-single .admin-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -622,14 +600,25 @@ body:has(.modal-layer) { overflow: hidden; }
   .nav-menu[open]::details-content { height: auto; }
   .nav-menu-list { transform-origin: top center; }
   .nav .nav-cta { margin: 0.75rem 0 0; padding: 0.75rem 1rem; text-align: center; border-radius: var(--radius-small); border-top: 0; }
-  .banner { min-height: 0; }
-  .banner-content { grid-template-columns: 1fr; padding-top: 14rem; padding-bottom: 3rem; }
-  .services { margin-top: 0.5rem; }
+  .banner { min-height: 380px; }
+  .banner-content { padding-top: 3rem; padding-bottom: 7rem; }
   .banner-image { object-position: 62% 45%; }
-  .news-box { width: auto; margin-top: 2rem; }
-  .missions, .values, .contacts, .recruit-inner { grid-template-columns: 1fr; }
-  .chief { grid-template-columns: 140px minmax(0, 1fr); gap: 1.5rem; }
-  .recruit-inner { gap: 2rem; }
+  .banner-sub { font-size: 1.1rem; }
+  .news-inner { grid-template-columns: minmax(0, 1fr); }
+  .news-head { padding: 0.8rem 0; }
+  .news-head::before { right: -100vw; width: auto; left: -100vw; }
+  .news-list, .news-box-empty { padding: 1rem 0 0.6rem; }
+  .news-list a { flex-direction: column; align-items: flex-start; gap: 0.4rem; }
+  .news-headline { white-space: normal; }
+  .news-foot { padding-bottom: 1.1rem; }
+  .news-all { margin-left: auto; }
+  .chief { flex-direction: column; gap: 2rem; padding-top: 3rem; padding-bottom: 3rem; }
+  .chief-portrait { width: 170px; height: 213px; }
+  .chief-quote { font-size: 1.9rem; }
+  .chief-sign strong { font-size: 2rem; }
+  .home-info { grid-template-columns: minmax(0, 1fr); }
+  .home-info-col, .home-info-col + .home-info-col { padding: 2rem 0; border-left: 0; }
+  .home-info-col + .home-info-col { border-top: 1px solid #b9c4d4; }
   .footer-grid { grid-template-columns: 1fr; gap: 1.75rem; }
   .announcement-row { flex-direction: column; align-items: flex-start; }
   .row-actions { flex-wrap: wrap; white-space: normal; }
@@ -666,16 +655,10 @@ body:has(.modal-layer) { overflow: hidden; }
   .menu-toggle:checked ~ .nav { position: absolute; left: 0; right: 0; top: 100%; z-index: 10; padding: 0 1.1rem 1rem;
     background: var(--navy); border-bottom: 3px solid var(--accent); }
   .brand-sub { display: none; }
-  .services { grid-template-columns: 1fr; }
-  .chief { grid-template-columns: 1fr; }
-  .chief-portrait { width: 160px; }
-  .chief-quote { font-size: 1.08rem; }
   /* Petits écrans : tuiles d'accès compactes sur deux colonnes, sans description. */
   .agent-tiles .quick-link { padding: 1rem; }
   .agent-tiles .quick-link span { display: none; }
   .agent-tiles .quick-link strong { font-size: 1.15rem; }
-  .home-section, .recruit { margin-top: 3.5rem; }
-  .recruit { padding: 3rem 0; }
   .modal-layer { padding: 0.75rem; }
   .scan-panel { padding: 1rem 0.75rem 0.75rem; }
   .totp-secret { padding: 0.55rem 0.5rem; font-size: 0.8rem; letter-spacing: 0; }
