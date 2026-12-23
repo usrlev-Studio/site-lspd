@@ -30,6 +30,18 @@ test('hiérarchie : un Founder grade Officer I apparaît sous Officer I ; la pag
   assert.ok(at('>Officer I<') < at('Jean') && at('Jean') < at('>Cadet<'));
 });
 
+test('hiérarchie : la carte de l\'agent connecté, et elle seule, porte « Vous »', async () => {
+  const { app, db } = makeApp();
+  const other = await createTestUser(db, { rankName: 'Officer I' });
+  setName(db, other.id, 'Autre', 'Agent', 'O2');
+  const me = await createTestUser(db, { rankName: 'Officer I' });
+  setName(db, me.id, 'Moi', 'Connecté', 'M1');
+  const res = await (await loginAs(app, me)).get('/agent/hierarchie');
+  assert.equal(res.text.match(/class="org-me"/g)?.length, 1);
+  const card = res.text.slice(res.text.indexOf('org-card-me'));
+  assert.ok(card.indexOf('Moi') < card.indexOf('</li>'));
+});
+
 test('hiérarchie : grades du plus haut au plus bas, grade vide « Aucun agent », inactifs exclus', async () => {
   const { app, db } = makeApp();
   const gone = await createTestUser(db, { rankName: 'Captain' });

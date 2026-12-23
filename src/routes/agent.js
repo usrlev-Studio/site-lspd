@@ -60,7 +60,7 @@ export function agentRoutes() {
     const assignable = promoter ? allRanks.filter((r) => canAssignRank(req.user, r)).reverse()
       .map((r) => ({ id: r.id, name: r.name })) : [];
     const agents = listActiveUsersByRank(db).map((u) => ({ rank_id: u.rank_id, first_name: u.first_name,
-      last_name: u.last_name, badge: u.badge, photo_upload_id: u.photo_upload_id,
+      last_name: u.last_name, badge: u.badge, photo_upload_id: u.photo_upload_id, me: u.id === req.user.id,
       manage_id: assignable.length && canManageUser(req.user, u) ? u.id : null }));
     const ranks = allRanks.reverse().map((r) => ({ name: r.name, agents: agents.filter((a) => a.rank_id === r.id) }));
     res.page('agent/hierarchy', { title: 'Hiérarchie', ranks, assignable });

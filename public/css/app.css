@@ -490,42 +490,56 @@ body:has(.modal-layer) { overflow: hidden; }
 .audit-table tr:last-child td { border-bottom: 0; }
 .audit-table th { color: var(--soft); font-weight: 600; }
 
-/* Hiérarchie : une ligne par grade, du plus haut au plus bas, reliées par le filet de gauche. */
+/* Hiérarchie : organigramme centré. Un trait vertical relie les grades, du plus haut au plus bas ; chaque grade a son
+   étiquette bleu marine et, dessous, les cartes de ses agents. Les grades vides restent sur le trait, en discret. */
 .avatar { display: block; flex: none; width: 48px; height: 48px; border-radius: 50%; object-fit: cover; border: 2px solid var(--line); }
 .form-card .avatar { width: 96px; height: 96px; margin-top: 0.75rem; }
 .avatar-empty { display: grid; place-items: center; background: var(--navy); color: #fff; border-color: var(--navy);
   font-stretch: 75%; font-weight: 800; font-size: 1.05rem; }
-.rank-block { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 1rem 1.5rem; align-items: center;
-  padding: 1.1rem 0 1.1rem 1.5rem; border-left: 2px solid var(--line); position: relative; }
-.rank-block::before { content: ""; position: absolute; left: -7px; top: 50%; width: 12px; height: 12px; margin-top: -6px;
-  border-radius: 50%; background: var(--paper); border: 2px solid var(--accent); }
-.rank-block:first-of-type { margin-top: 1.5rem; }
-.rank-block .section-title { margin: 0; font-size: 1.3rem; }
-.rank-block .empty { margin: 0; }
-.roster { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.6rem; }
-.roster-agent { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 1.1rem 0.5rem 0.5rem;
-  background: var(--surface); border: 1px solid var(--line); border-radius: 999px; }
-/* Changement de grade (permission users.rank) : bouton crayon au bout de la pastille, séparé par un filet,
-   qui ouvre une petite fenêtre sous la pastille. */
-.roster-agent:has(.roster-promote) { padding-right: 0.45rem; }
-.roster-promote { position: relative; align-self: stretch; display: flex; align-items: center; margin-left: 0.25rem;
-  padding-left: 0.45rem; border-left: 1px solid var(--line); }
-.roster-promote summary { display: grid; place-items: center; width: 36px; height: 36px; list-style: none; cursor: pointer;
-  border-radius: 50%; color: var(--soft); transition: background 0.15s ease, color 0.15s ease; }
-.roster-promote summary::-webkit-details-marker { display: none; }
-.roster-promote summary:hover { background: var(--surface-alt); color: var(--navy); }
-.roster-promote[open] summary { background: var(--navy); color: #fff; }
-.roster-promote form { position: absolute; z-index: 5; top: calc(100% + 0.7rem); right: -0.45rem; width: 16rem; padding: 1rem;
-  background: var(--surface); border-radius: var(--radius); box-shadow: 0 14px 36px rgb(7 24 48 / 0.22); }
-.roster-promote form::before { content: ""; position: absolute; top: -6px; right: 1.45rem; width: 12px; height: 12px;
+.org-head { text-align: center; }
+.org-head p { margin: 0.35rem 0 0; }
+.org { position: relative; display: flex; flex-direction: column; align-items: center; margin-top: 2rem; }
+.org::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; background: #b9c4d4; }
+.org-level { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.8rem; width: 100%;
+  padding: 1rem 0; }
+.org-level-empty { padding: 0.4rem 0; }
+.org-rank { display: inline-flex; align-items: center; gap: 0.6rem; margin: 0; padding: 0.4rem 0.45rem 0.4rem 1.15rem;
+  background: var(--navy); color: #fff; font-size: 1.2rem; border-radius: 999px; box-shadow: 0 0 0 6px var(--paper); }
+.org-count { display: grid; place-items: center; min-width: 1.7rem; height: 1.7rem; padding: 0 0.45rem; border-radius: 999px;
+  background: rgb(255 255 255 / 0.16); font-size: 0.85rem; font-stretch: 100%; font-weight: 700; }
+.org-level-empty .org-rank { padding: 0.25rem 0.95rem; background: var(--paper); color: var(--soft); font-size: 0.95rem;
+  box-shadow: inset 0 0 0 1px #b9c4d4, 0 0 0 6px var(--paper); }
+.org-vacant { font-size: 0.78rem; font-stretch: 100%; font-weight: 500; }
+.org-cards { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; max-width: 100%;
+  margin: 0; padding: 0.4rem; background: var(--paper); border-radius: var(--radius); }
+.org-card { position: relative; display: flex; flex-direction: column; align-items: center; width: 196px;
+  padding: 1rem 0.9rem 0.9rem; text-align: center; background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius); box-shadow: var(--shadow); }
+.org-card .avatar { width: 60px; height: 60px; margin-bottom: 0.6rem; }
+.org-card .avatar-empty { font-size: 1.25rem; }
+.org-name { color: var(--navy); font-stretch: 75%; font-weight: 800; font-size: 1.15rem; line-height: 1.15; overflow-wrap: anywhere; }
+.org-badge { margin-top: 0.2rem; color: var(--soft); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.org-card-me { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--shadow); }
+.org-me { position: absolute; top: 0.55rem; left: 0.55rem; padding: 0.1rem 0.55rem; border-radius: 999px; background: var(--link);
+  color: #fff; font-size: 0.75rem; font-weight: 700; }
+/* Changement de grade (permission users.rank) : crayon dans le coin de la carte, petite fenêtre sous la carte. */
+.org-card:has(.org-promote[open]) { z-index: 6; }
+.org-promote summary { position: absolute; top: 0.4rem; right: 0.4rem; display: grid; place-items: center; width: 34px; height: 34px;
+  list-style: none; cursor: pointer; border-radius: 50%; color: var(--soft); transition: background 0.15s ease, color 0.15s ease; }
+.org-promote summary::-webkit-details-marker { display: none; }
+.org-promote summary:hover { background: var(--surface-alt); color: var(--navy); }
+.org-promote[open] summary { background: var(--navy); color: #fff; }
+.org-promote form { position: absolute; top: calc(100% + 0.6rem); left: -1px; right: -1px; padding: 1rem; text-align: left;
+  background: var(--surface); border-radius: var(--radius); box-shadow: 0 14px 36px rgb(7 24 48 / 0.24); }
+.org-promote form::before { content: ""; position: absolute; top: -6px; right: 1.1rem; width: 12px; height: 12px;
   background: var(--surface); transform: rotate(45deg); }
-.roster-promote-title { margin: 0; font-weight: 800; font-size: 1.05rem; color: var(--navy); }
-.roster-promote-current { margin: 0.15rem 0 0.9rem; font-size: 0.85rem; color: var(--soft); }
-.roster-promote-current strong { color: var(--ink); }
-.roster-promote label { display: block; font-size: 0.85rem; font-weight: 600; color: var(--ink); }
-.roster-promote select { width: 100%; margin-top: 0.35rem; padding: 0.5rem 0.6rem; background: var(--surface); color: var(--ink);
+.org-promote-title { margin: 0; color: var(--navy); font-stretch: 75%; font-weight: 800; font-size: 1.15rem; }
+.org-promote-current { margin: 0.15rem 0 0.9rem; font-size: 0.85rem; color: var(--soft); }
+.org-promote-current strong { color: var(--ink); }
+.org-promote label { display: block; font-size: 0.85rem; font-weight: 600; color: var(--ink); }
+.org-promote select { width: 100%; margin-top: 0.35rem; padding: 0.5rem 0.6rem; background: var(--surface); color: var(--ink);
   border: 1px solid #b9c4d4; border-radius: var(--radius-small); font: inherit; }
-.roster-promote .button { width: 100%; margin-top: 0.75rem; padding: 0.55rem 1rem; }
+.org-promote .button { width: 100%; margin-top: 0.75rem; padding: 0.55rem 1rem; }
 
 .flash { margin: 0 0 1.5rem; padding: 0.85rem 1.1rem; border-radius: var(--radius-small); background: var(--surface);
   border: 1px solid var(--line); border-left: 4px solid var(--soft); }
@@ -617,8 +631,6 @@ body:has(.modal-layer) { overflow: hidden; }
   .chief { grid-template-columns: 140px minmax(0, 1fr); gap: 1.5rem; }
   .recruit-inner { gap: 2rem; }
   .footer-grid { grid-template-columns: 1fr; gap: 1.75rem; }
-  .rank-block { grid-template-columns: 1fr; gap: 0.6rem; }
-  .rank-block::before { top: 1.75rem; }
   .announcement-row { flex-direction: column; align-items: flex-start; }
   .row-actions { flex-wrap: wrap; white-space: normal; }
   .detail-list { grid-template-columns: 1fr; gap: 0.15rem; }
@@ -641,6 +653,12 @@ body:has(.modal-layer) { overflow: hidden; }
 }
 
 @media (max-width: 520px) {
+  /* Organigramme : deux cartes par ligne ; la carte dont on change le grade prend toute la ligne, fenêtre intégrée. */
+  .org-cards { width: 100%; }
+  .org-card { width: calc(50% - 0.375rem); padding: 1.1rem 0.6rem 1rem; }
+  .org-card:has(.org-promote[open]) { width: 100%; }
+  .org-promote form { position: static; margin-top: 0.9rem; padding: 0.9rem 0 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; }
+  .org-promote form::before { display: none; }
   .container { padding-left: 1.1rem; padding-right: 1.1rem; }
   .header-inner { flex-wrap: nowrap; }
   .brand { min-width: 0; }
