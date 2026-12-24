@@ -1,4 +1,7 @@
-<section class="agent-hero">
+<section class="agent-hero agent-hero-photo">
+  <img class="agent-hero-image" src="/img/commissariat-1280.webp"
+    srcset="/img/commissariat-720.webp 720w, /img/commissariat-1280.webp 1280w, /img/commissariat-2400.webp 2400w"
+    sizes="100vw" alt="" decoding="async">
   <div class="container agent-hero-inner">
     <div class="agent-hello">
       <h1>Bonjour, <%= user.first_name %></h1>
@@ -6,6 +9,13 @@
         <span class="defcon-badge defcon-<%= defcon.level %>">DEFCON <%= defcon.level %></span>
         <span><%= defcon.label %><% if (defcon.message) { %> : <%= defcon.message %><% } %></span>
       </p>
+      <%# Le staff a toutes les permissions : il voit donc toujours le Commandement. %>
+      <% if (canCommand) { %>
+        <p class="agent-spaces">
+          <% if (isStaff) { %><a class="agent-space agent-space-admin" href="/admin">Espace Administration</a><% } %>
+          <a class="agent-space agent-space-command" href="/commandement">Espace Commandement</a>
+        </p>
+      <% } %>
     </div>
     <div class="agent-card">
       <p class="agent-card-head"><img src="/img/logo-lspd.webp" alt="" width="26" height="26">Los Santos Police Department</p>
@@ -23,6 +33,7 @@
           </dl>
         </div>
       </div>
+      <a class="agent-card-foot" href="/compte">Mon compte</a>
     </div>
   </div>
 </section>
@@ -31,7 +42,7 @@
   <nav class="agent-tiles" aria-label="Espace agent">
     <a class="quick-link" href="/agent/hierarchie">
       <strong>Hiérarchie</strong>
-      <span>Les agents du département, grade par grade.</span>
+      <span>Les agents du département, grade par grade<% if (can('users.rank')) { %>, et changer leur grade<% } %>.</span>
     </a>
     <a class="quick-link" href="/agent/documents">
       <strong>Documents</strong>
@@ -45,16 +56,6 @@
       <strong>Absences</strong>
       <span>Déclarer une absence et suivre vos demandes.</span>
     </a>
-    <a class="quick-link" href="/compte">
-      <strong>Mon compte</strong>
-      <span>Mot de passe et double authentification.</span>
-    </a>
-    <% if (can('admin.access')) { %>
-      <a class="quick-link agent-tile-admin" href="/admin">
-        <strong>Administration</strong>
-        <span>Gestion des agents, des grades, des annonces et du site.</span>
-      </a>
-    <% } %>
   </nav>
 
   <section class="agent-panel" aria-labelledby="agent-news-heading">

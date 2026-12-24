@@ -8,6 +8,7 @@ import { describeSecret, decryptSecret, encryptSecret, enableTotp, disableTotp, 
   generateTotpSetup } from '../auth/totp.js';
 import { findUserById, loadSessionUser, updateUser } from '../models/users.js';
 import { logAudit } from '../models/audit.js';
+import { agentHomeLocals } from './agent.js';
 
 const MAX_PASSWORD = 128;
 const WRONG_PASSWORD = 'Mot de passe actuel incorrect.';
@@ -79,19 +80,21 @@ export function accountRoutes() {
     }
   };
 
-  const setupPage = (res, setup, error, status = 200) =>
-    res.page('auth/2fa-setup', { title: 'Activer la double authentification', secret: setup.secret,
-      qrDataUrl: setup.qrDataUrl, error }, status);
+  // L'activation s'affiche en fenêtre par-dessus l'accueil de l'espace agent (rendu inerte derrière).
+  const setupModal = (req, res, title, locals, status = 200) =>
+    res.page('agent/home', { title, ...agentHomeLocals(req.app.locals.db), modal: 'auth/2fa-setup', ...locals }, status);
+  const setupPage = (req, res, setup, error, status = 200) => setupModal(req, res, 'Activer la double authentification',
+    { secret: setup.secret, qrDataUrl: setup.qrDataUrl, error }, status);
 
   router.get('/compte/2fa/activer', async (req, res, next) => {
     try {
       const { config } = req.app.locals;
       if (req.user.totp_enabled) return res.redirect('/compte');
       const pending = pendingSecret(req);
-      if (pending) return setupPage(res, await describeSecret(req.user.email, pending));
+      if (pending) return setupPage(req, res, await describeSecret(req.user.email, pending));
       const setup = await generateTotpSetup(req.user.email);
       setPendingTotp(req, encryptSecret(config.totpKey, setup.secret));
-      return setupPage(res, setup);
+      return setupPage(req, res, setup);
     } catch (err) {
       return next(err);
     }
@@ -106,7 +109,7 @@ export function accountRoutes() {
         if (pendingEnc) setPendingTotp(req, null);
         return res.redirect('/compte/2fa/activer');
       }
-      const retry = async (error, status) => setupPage(res, await describeSecret(req.user.email, pending), error, status);
+      const retry = async (error, status) => setupPage(req, res, await describeSecret(req.user.email, pending), error, status);
       // Le mot de passe est exigé : une session volée ne suffit pas pour enrôler son propre TOTP.
       if (!await checkOwnPassword(db, findUserById(db, req.user.id), req.body?.password)) return await retry(WRONG_PASSWORD, 401);
       const codes = db.transaction(() => {
@@ -115,11 +118,24 @@ export function accountRoutes() {
         return generateBackupCodes(db, req.user.id);
       })();
       if (!codes) return await retry('Code invalide. Réessayez avec le code actuel de votre application.', 400);
+      // Une session ouverte ailleurs avant l'activation n'a pas passé le second facteur : elle est fermée.
+      destroyUserSessions(db, req.user.id, { exceptIdHash: req.session.idHash });
       logAudit(db, { actorId: req.user.id, action: 'account.2fa_enabled', ip: req.ip });
-      return res.page('auth/2fa-setup', { title: 'Double authentification activée', codes });
+      return setupModal(req, res, 'Double authentification activée', { codes });
     } catch (err) {
       return next(err);
     }
+  });
+
+  // « Continuer sans 2FA » : choix retenu, l'activation n'est plus proposée aux connexions suivantes.
+  router.post('/compte/2fa/passer', (req, res) => {
+    const { db } = req.app.locals;
+    if (req.session.pendingTotpEnc) setPendingTotp(req, null);
+    if (!req.user.totp_enabled && !req.user.totp_prompt_skipped) {
+      updateUser(db, req.user.id, { totp_prompt_skipped: 1 });
+      logAudit(db, { actorId: req.user.id, action: 'account.2fa_skipped', ip: req.ip });
+    }
+    return res.redirect('/agent');
   });
 
   router.post('/compte/2fa/desactiver', async (req, res, next) => {
@@ -130,6 +146,7 @@ export function accountRoutes() {
         return accountPage(req, res, { error: WRONG_PASSWORD }, 401);
       }
       disableTotp(db, req.user.id);
+      destroyUserSessions(db, req.user.id, { exceptIdHash: req.session.idHash });
       logAudit(db, { actorId: req.user.id, action: 'account.2fa_disabled', ip: req.ip });
       setFlash(req, 'success', 'Double authentification désactivée.');
       return res.redirect('/compte');

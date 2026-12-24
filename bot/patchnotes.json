@@ -1,0 +1,103 @@
+[
+  {
+    "id": "2026-12-23",
+    "date": "2026-12-23",
+    "title": "Le niveau DEFCON arrive sur Discord",
+    "items": [
+      "Le niveau DEFCON du site s'affiche maintenant sur Discord, dans le statut du bot et dans le salon DEFCON. Il se met à jour tout seul.",
+      "Les notes de mise à jour du site seront publiées ici à chaque nouveauté.",
+      "Connexion : saisissez seulement votre identifiant, le « @lspd.gov » est déjà rempli.",
+      "Absences : vos demandes et le planning sont sur deux pages séparées. Le planning est réservé aux gestionnaires des absences.",
+      "Double authentification : l'activation se fait en deux étapes, dans une fenêtre. Si vous choisissez de ne pas l'activer, elle ne vous est plus redemandée à chaque connexion.",
+      "Administration : les permissions des grades sont en français, avec une phrase qui explique ce que chacune permet."
+    ]
+  },
+  {
+    "id": "2026-12-23-2",
+    "date": "2026-12-23",
+    "title": "Sécurité et rapidité du site",
+    "items": [
+      "Double authentification : l'activer ferme maintenant vos autres sessions ouvertes.",
+      "Navigateur : le site bloque l'accès à la caméra, au micro, à la localisation, au paiement et à l'USB.",
+      "Annonces et documents : leur mise en forme est gardée en mémoire, ils s'ouvrent plus vite.",
+      "Logo, images de l'accueil et police : votre navigateur les garde plus longtemps, les pages se chargent plus vite.",
+      "Images des annonces : elles se chargent seulement quand vous faites défiler jusqu'à elles.",
+      "Pages compressées pour un chargement plus rapide.",
+      "Protection contre les robots et la copie du site (HTTrack et outils similaires).",
+      "Connexions par VPN hors d'Europe bloquées.",
+      "La liste des inscrits n'est visible qu'après connexion.",
+      "Protection contre les injections SQL (vol de la base et des mots de passe) et contre les accès sans mot de passe.",
+      "L'adresse IP du serveur est masquée : impossible de la retrouver pour attaquer le site."
+    ]
+  },
+  {
+    "id": "2026-12-23-3",
+    "date": "2026-12-23",
+    "title": "DEFCON et grades depuis l'espace agent",
+    "items": [
+      "Niveau DEFCON : il se change depuis l'espace agent, avec la tuile « Niveau DEFCON ». L'accès à l'Administration n'est plus nécessaire.",
+      "Grades : une nouvelle permission « Changer le grade des agents » permet, depuis la page Hiérarchie, de changer le grade des agents de grade inférieur au sien.",
+      "Chaque changement de grade est inscrit au journal, et l'agent concerné est déconnecté pour que ses nouveaux droits s'appliquent tout de suite.",
+      "Menu « Mon espace » : le lien « Administration » est mis en avant, en tête du menu."
+    ]
+  },
+  {
+    "id": "2026-12-23-4",
+    "date": "2026-12-23",
+    "title": "Nouvelle page Hiérarchie",
+    "items": [
+      "La hiérarchie devient un organigramme : chaque grade a son étiquette avec le nombre d'agents, et chaque agent sa carte avec photo et matricule.",
+      "Votre carte est signalée par « Vous ».",
+      "Les grades sans agent prennent moins de place.",
+      "Changer un grade : un bouton crayon sur la carte de l'agent ouvre une petite fenêtre."
+    ]
+  },
+  {
+    "id": "2026-12-23-5",
+    "date": "2026-12-23",
+    "title": "Nouvelle page d'accueil",
+    "items": [
+      "Nouveau grand titre sur la photo : « Votre sécurité, notre devoir ».",
+      "Actualités : un bandeau façon flash info juste sous la photo, une actualité à la fois, avec des flèches pour naviguer.",
+      "Le mot du Chief Harley Ross, écrit à la main, à côté de son portrait.",
+      "Rejoindre le LSPD et Urgences et contacts : réunis en bas de page, sur deux colonnes (étapes pour postuler, 911, 311 et commissariat de Mission Row)."
+    ]
+  },
+  {
+    "id": "2026-12-23-6",
+    "date": "2026-12-23",
+    "title": "Accueil : photo plus nette",
+    "items": [
+      "La photo du commissariat n'a plus de fondu bleu en bas : elle s'arrête net sur le bandeau Actualités."
+    ]
+  },
+  {
+    "id": "2026-12-23-7",
+    "date": "2026-12-23",
+    "title": "Nouvelle page de connexion",
+    "items": [
+      "La page de connexion est refaite : la photo du commissariat à gauche, le formulaire à droite."
+    ]
+  },
+  {
+    "id": "2026-12-23-8",
+    "date": "2026-12-23",
+    "title": "Nouvel espace : le Commandement",
+    "items": [
+      "Un nouvel espace, le Commandement, réunit les outils de gestion des gradés : comptes, absences (demandes et planning), annonces, documents, DEFCON et journal. Il apparaît dans « Mon espace » dès que votre grade a au moins une permission.",
+      "L'Administration est désormais réservée au staff : elle sert à gérer les grades et leurs permissions.",
+      "L'espace agent ne garde que ce qui sert à tous : hiérarchie, documents, annonces, vos absences et votre compte."
+    ]
+  },
+  {
+    "id": "2026-12-24",
+    "date": "2026-12-24",
+    "title": "Espace agent et navigation",
+    "items": [
+      "L'espace agent prend la photo du commissariat en fond, avec deux boutons : « Espace Administration » (orange, staff) et « Espace Commandement » (jaune, gradés). « Mon compte » se trouve sous votre carte d'agent.",
+      "Chaque changement de page se fait par un balayage de droite à gauche ; un retour en arrière balaie de gauche à droite.",
+      "Le menu « Mon espace » affiche Administration en orange et Commandement en jaune, et se referme quand on clique ailleurs ou avec Échap.",
+      "Le bandeau DEFCON en haut du site ne s'arrête plus quand on passe la souris dessus."
+    ]
+  }
+]

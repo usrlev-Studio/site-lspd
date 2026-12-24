@@ -1,0 +1,31 @@
+<div class="admin-bar">
+  <h1>Gestion des comptes</h1>
+  <a class="button button-link" href="/commandement/comptes/nouveau">Nouveau compte</a>
+</div>
+<p><a href="/commandement">« Commandement</a></p>
+<% if (!users.length) { %><div class="card empty">Aucun compte à gérer.</div><% } %>
+<% users.forEach((u) => { %>
+  <article class="card announcement-row">
+    <div>
+      <span class="badge mono"><%= u.rank_name %></span>
+      <% if (u.staff_role) { %><span class="badge badge-annonce mono">Staff</span><% } %>
+      <% if (!u.active) { %><span class="badge badge-interne mono">Désactivé</span><% } %>
+      <span class="mono muted"><%= u.badge %> · <%= u.email %></span>
+      <h2 class="announcement-title"><%= u.first_name %> <%= u.last_name %></h2>
+    </div>
+    <div class="row-actions">
+      <a href="/commandement/comptes/<%= u.id %>/modifier">Modifier</a>
+      <% const actions = [
+        u.active ? ['desactiver', 'Désactiver', true] : ['reactiver', 'Réactiver', false],
+        ['reinitialiser-mot-de-passe', 'Réinit. mot de passe', false],
+        ['reinitialiser-2fa', 'Réinit. 2FA', false],
+      ]; %>
+      <% actions.forEach(([path, label, danger]) => { %>
+        <form class="inline-form" method="post" action="/commandement/comptes/<%= u.id %>/<%= path %>">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button type="submit" class="link-button<%= danger ? ' danger' : '' %>"><%= label %></button>
+        </form>
+      <% }) %>
+    </div>
+  </article>
+<% }) %>

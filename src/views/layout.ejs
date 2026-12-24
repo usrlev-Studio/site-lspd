@@ -7,9 +7,12 @@
   <link rel="icon" href="/img/logo-lspd.webp" type="image/webp">
   <link rel="preload" href="/fonts/archivo-variable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="<%= asset('/css/app.css') %>">
+  <script src="<%= asset('/js/page-transition.js') %>"></script>
 </head>
 <body>
-  <%- include('partials/header') %>
+  <div class="page-edge" aria-hidden="true"></div>
+<% if (locals.modal) { %>  <div class="page-behind-modal" inert>
+<% } %>  <%- include('partials/header') %>
   <main class="<%= locals.wide ? 'home' : 'container' %>">
 <% if (locals.flash) { %>    <p class="flash flash-<%= flash.type %>" role="<%= flash.type === 'error' ? 'alert' : 'status' %>"><%= flash.text %></p>
 <% } %><%- body %>
@@ -40,5 +43,7 @@
     </div>
     <div class="container footer-legal">Site fictif de jeu de rôle, sans lien avec un service de police réel.</div>
   </footer>
-</body>
+<% if (locals.modal) { %>  </div>
+  <%- include(modal) %>
+<% } %></body>
 </html>

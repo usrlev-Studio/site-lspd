@@ -8,19 +8,17 @@
     <div>
       <span class="badge mono">Position <%= r.position %></span>
       <h2 class="announcement-title"><%= r.name %></h2>
-      <span class="mono muted"><%= r.permissions.length ? r.permissions.join(', ') : 'Aucune permission' %></span>
+      <span class="muted"><%= r.permissions.length ? r.permissions.map((p) => permissionInfo[p]?.label ?? p).join(', ') : 'Aucune permission' %></span>
     </div>
-    <% if (r.manageable) { %>
-      <div class="row-actions">
-        <a href="/admin/grades/<%= r.id %>/modifier">Modifier</a>
-        <% [['monter', 'Monter', r.canMoveUp], ['descendre', 'Descendre', r.canMoveDown]].forEach(([path, label, shown]) => { %>
-          <% if (shown) { %><form class="inline-form" method="post" action="/admin/grades/<%= r.id %>/<%= path %>">
-            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-            <button type="submit" class="link-button"><%= label %></button>
-          </form><% } %>
-        <% }) %>
-        <a class="danger" href="/admin/grades/<%= r.id %>/supprimer">Supprimer</a>
-      </div>
-    <% } %>
+    <div class="row-actions">
+      <a href="/admin/grades/<%= r.id %>/modifier">Modifier</a>
+      <% [['monter', 'Monter', r.canMoveUp], ['descendre', 'Descendre', r.canMoveDown]].forEach(([path, label, shown]) => { %>
+        <% if (shown) { %><form class="inline-form" method="post" action="/admin/grades/<%= r.id %>/<%= path %>">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button type="submit" class="link-button"><%= label %></button>
+        </form><% } %>
+      <% }) %>
+      <a class="danger" href="/admin/grades/<%= r.id %>/supprimer">Supprimer</a>
+    </div>
   </article>
 <% }) %>

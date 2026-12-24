@@ -18,10 +18,10 @@ async function loginLocation(app, user) {
   const agent = request.agent(app);
   const page = await agent.get('/connexion');
   const res = await agent.post('/connexion').type('form').send({ _csrf: csrfFrom(page), email: user.email, password: user.password });
-  return { agent, location: res.headers.location };
+  return { agent, location: res.headers.location, cookies: String(res.headers['set-cookie'] ?? '') };
 }
 
-test('admin.access sans 2FA : activation proposée à la connexion, sans obligation', async () => {
+test('staff sans 2FA : activation proposée à la connexion, sans obligation', async () => {
   const { app, db } = makeApp();
   const { agent, location } = await loginLocation(app, await createTestUser(db, { staff_role: 'admin' }));
   assert.equal(location, '/compte/2fa/activer');
@@ -29,16 +29,87 @@ test('admin.access sans 2FA : activation proposée à la connexion, sans obligat
   const setup = await agent.get('/compte/2fa/activer');
   assert.equal(setup.status, 200);
   // « Passer » ouvre une fenêtre de confirmation (popover natif, sans script) qui rappelle le risque.
-  assert.match(setup.text, /popovertarget="skip-2fa">Passer pour l'instant</);
+  assert.match(setup.text, /popovertarget="skip-2fa">Ne pas activer</);
   assert.match(setup.text, /<div id="skip-2fa" class="confirm-popover" popover /);
   assert.match(setup.text, /Continuer sans double authentification \?/);
   assert.match(setup.text, /mot de passe suffit/);
-  assert.match(setup.text, /href="\/agent">Continuer sans 2FA</);
+  assert.match(setup.text, /<form class="confirm-actions" method="post" action="\/compte\/2fa\/passer">/);
+  assert.match(setup.text, /<button type="submit" class="button button-secondary">Continuer sans 2FA</);
+  assert.match(setup.text, /Cette fenêtre ne sera plus proposée/);
+  // Fenêtre par-dessus l'accueil de l'espace agent, rendu inerte derrière ; l'accueil seul n'a pas de fenêtre.
+  assert.match(setup.text, /<div class="page-behind-modal" inert>[\s\S]*Bonjour, [\s\S]*<\/footer>\s*<\/div>\s*<div class="modal-layer">/);
+  assert.match(setup.text, /role="dialog" aria-modal="true" aria-labelledby="modal-title"/);
+  const home = await agent.get('/agent');
+  assert.doesNotMatch(home.text, /modal-layer|inert/);
 });
 
-test('agent sans admin.access ni 2FA : connexion directe vers /agent', async () => {
+test('« Continuer sans 2FA » est retenu : plus proposé aux connexions suivantes, activable depuis Mon compte', async () => {
+  const { app, db } = makeApp();
+  const admin = await createTestUser(db, { staff_role: 'admin' });
+  const { agent } = await loginLocation(app, admin);
+  // Sans jeton CSRF, rien n'est enregistré.
+  assert.equal((await agent.post('/compte/2fa/passer').type('form').send({})).status, 403);
+  assert.equal(findUserById(db, admin.id).totp_prompt_skipped, 0);
+
+  const res = await postForm(agent, '/compte/2fa/activer', '/compte/2fa/passer', {});
+  assert.equal(res.headers.location, '/agent');
+  assert.equal(findUserById(db, admin.id).totp_prompt_skipped, 1);
+  assert.equal(db.prepare('SELECT pending_totp_enc FROM sessions').get().pending_totp_enc, null);
+  const audit = db.prepare("SELECT actor_id FROM audit_log WHERE action = 'account.2fa_skipped'").all();
+  assert.deepEqual(audit.map((a) => a.actor_id), [admin.id]);
+  // Un second envoi ne journalise pas de nouveau.
+  await postForm(agent, '/compte', '/compte/2fa/passer', {});
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'account.2fa_skipped'").get().n, 1);
+
+  assert.equal((await loginLocation(app, admin)).location, '/agent');
+  // L'activation reste possible à la demande.
+  const setup = await agent.get('/compte/2fa/activer');
+  assert.equal(setup.status, 200);
+  assert.match(setup.text, /<img class="qr"/);
+});
+
+test('« Continuer sans 2FA » sans effet sur un compte qui a déjà la 2FA', async () => {
+  const { app, db, config } = makeApp();
+  const admin = await createTestUser(db, { staff_role: 'admin' });
+  const agent = await loginAs(app, admin);
+  enrollTotp(db, config, admin.id);
+  const res = await postForm(agent, '/compte', '/compte/2fa/passer', {});
+  assert.equal(res.headers.location, '/agent');
+  assert.equal(findUserById(db, admin.id).totp_prompt_skipped, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'account.2fa_skipped'").get().n, 0);
+});
+
+test('agent sans permission ni 2FA : connexion directe vers /agent', async () => {
   const { app, db } = makeApp();
   assert.equal((await loginLocation(app, await createTestUser(db))).location, '/agent');
+});
+
+test('gradé avec une permission du Commandement sans 2FA : activation proposée à la connexion', async () => {
+  const { app, db } = makeApp();
+  db.prepare('UPDATE ranks SET permissions = ? WHERE name = ?').run('["defcon.manage"]', 'Sergeant I');
+  assert.equal((await loginLocation(app, await createTestUser(db, { rankName: 'Sergeant I' }))).location, '/compte/2fa/activer');
+});
+
+test('balayage : présent sur toutes les pages, sens inversé au retour (publiques, agent, fenêtre 2FA), sans cookie marqueur', async () => {
+  const { app, db } = makeApp();
+  const edge = /<div class="page-edge" aria-hidden="true"><\/div>/;
+  for (const path of ['/', '/connexion', '/actualites']) {
+    const page = (await request(app).get(path)).text;
+    assert.match(page, edge, path);
+    // Sens du balayage (retour en arrière) : script chargé dans <head>, sans defer, avant le premier affichage.
+    assert.match(page, /<script src="\/js\/page-transition\.js\?v=[0-9a-f]{10}"><\/script>\n<\/head>/, path);
+  }
+  const { agent } = await loginLocation(app, await createTestUser(db));
+  for (const path of ['/agent', '/agent/hierarchie', '/agent/documents', '/compte']) {
+    const page = await agent.get(path);
+    assert.match(page.text, edge, path);
+    assert.doesNotMatch(page.text, /data-welcome/, path);
+  }
+  const admin = await loginLocation(app, await createTestUser(db, { staff_role: 'admin' }));
+  assert.equal(admin.location, '/compte/2fa/activer');
+  assert.match((await admin.agent.get('/compte/2fa/activer')).text, edge);
+  assert.match(admin.cookies, /lspd_sid=/);
+  assert.doesNotMatch(admin.cookies, /lspd_welcome/);
 });
 
 test('activation 2FA : QR, mauvais code gardé en attente, bon code → codes de secours, accès rendu', async () => {
@@ -77,7 +148,7 @@ test('activation 2FA : QR, mauvais code gardé en attente, bon code → codes de
   assert.equal((await agent.get('/compte/2fa/activer')).headers.location, '/compte');
 });
 
-test('désactivation 2FA possible pour un compte admin.access (mot de passe requis)', async () => {
+test('désactivation 2FA possible pour un compte staff (mot de passe requis)', async () => {
   const { app, db, config } = makeApp();
   const admin = await createTestUser(db, { staff_role: 'admin' });
   const secret = enrollTotp(db, config, admin.id);

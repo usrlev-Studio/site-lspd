@@ -23,8 +23,49 @@ services:
     security_opt:
       - no-new-privileges:true
     mem_limit: 256m
+    # Plafonds contre l'emballement : nombre de processus, et journaux qui ne remplissent pas le disque.
+    pids_limit: 100
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/defcon').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 30s
       timeout: 5s
       retries: 3
+
+  # Bot Discord : affiche le niveau DEFCON (lu sur le site par le réseau interne) et publie les notes de mise à jour.
+  # Sans bot/.env complet, il s'arrête proprement (code 0) et n'est pas relancé.
+  bot:
+    build: ./bot
+    image: lspd-bot:latest
+    container_name: lspd-bot
+    restart: on-failure
+    init: true
+    env_file:
+      - path: bot/.env
+        required: false
+    environment:
+      SITE_URL: http://lspd:3000
+      STATE_FILE: /app/data/state.json
+    volumes:
+      - ./bot-data:/app/data
+    depends_on:
+      lspd:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    pids_limit: 100
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"

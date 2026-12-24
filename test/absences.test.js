@@ -36,7 +36,7 @@ test('parseMonth', () => {
 
 test('migration : base neuve, aucun grade n\'a absences.manage', () => {
   const db = openDb(':memory:');
-  assert.equal(SCHEMA_VERSION, 3);
+  assert.ok(SCHEMA_VERSION >= 3);
   assert.equal(db.pragma('user_version', { simple: true }), SCHEMA_VERSION);
   for (const r of db.prepare('SELECT permissions FROM ranks').all()) {
     assert.ok(!JSON.parse(r.permissions).includes('absences.manage'));
@@ -141,7 +141,7 @@ async function setup(opts) {
   return { app, db, user, agent };
 }
 
-// Gestionnaire des absences sans accès à l'administration : le planning lui suffit.
+// Gestionnaire des absences (grade avec absences.manage seule).
 async function plannerOf(app, db) {
   db.prepare('UPDATE ranks SET permissions = ? WHERE name = ?').run(JSON.stringify(['absences.manage']), 'Lieutenant');
   return loginAs(app, await createTestUser(db, { rankName: 'Lieutenant' }));
@@ -154,7 +154,7 @@ async function declare(agent, fields, path = '/agent/absences') {
 
 test('anonyme : redirigé vers /connexion', async () => {
   const { app } = makeApp();
-  for (const res of [await request(app).get('/agent/absences'), await request(app).get('/agent/absences/planning'),
+  for (const res of [await request(app).get('/agent/absences'), await request(app).get('/commandement/absences/planning'),
     await request(app).post('/agent/absences'),
     await request(app).post('/agent/absences/1/annuler')]) {
     assert.equal(res.status, 302);
@@ -176,7 +176,7 @@ test('déclaration valide : en attente, invisible au planning des autres, visibl
   assert.match(mine.text, /En attente/);
   assert.match(mine.text, /Annuler/);
   const planner = await plannerOf(app, db);
-  const page = await planner.get(`/agent/absences/planning?mois=${day(1).slice(0, 7)}`);
+  const page = await planner.get(`/commandement/absences/planning?mois=${day(1).slice(0, 7)}`);
   assert.equal(page.status, 200);
   assert.doesNotMatch(page.text, /Vacances en famille/);
   assert.doesNotMatch(page.text, new RegExp(user.email));
@@ -186,7 +186,7 @@ test('déclaration valide : en attente, invisible au planning des autres, visibl
 test('absence validée : visible au planning d\'un gestionnaire, sans le motif', async () => {
   const { app, db, user } = await setup();
   createAbsence(db, { userId: user.id, start: TODAY, end: day(2), reason: 'Motif très secret', status: 'approved' });
-  const res = await (await plannerOf(app, db)).get('/agent/absences/planning');
+  const res = await (await plannerOf(app, db)).get('/commandement/absences/planning');
   assert.equal(res.status, 200);
   assert.match(res.text, /class="planning"/);
   assert.match(res.text, /Test\d+/);
@@ -202,20 +202,22 @@ test('planning réservé aux gestionnaires : 403 et pas d\'onglet pour un agent'
   assert.equal(own.status, 200);
   assert.match(own.text, /Déclarer une absence/);
   assert.doesNotMatch(own.text, /class="tabs"|absences\/planning|class="planning"|Absents aujourd/);
-  const denied = await agent.get('/agent/absences/planning');
+  const denied = await agent.get('/commandement/absences/planning');
   assert.equal(denied.status, 403);
   assert.doesNotMatch(denied.text, /Test\d+<span|Absents aujourd/);
   const planner = await plannerOf(app, db);
-  const requests = await planner.get('/agent/absences');
-  assert.match(requests.text, /href="\/agent\/absences" aria-current="page">Mes demandes</);
-  assert.match(requests.text, /href="\/agent\/absences\/planning">Planning</);
-  const planning = await planner.get('/agent/absences/planning');
+  // L'espace agent ne montre que ses propres demandes ; le planning et la validation sont au Commandement.
+  assert.doesNotMatch((await planner.get('/agent/absences')).text, /class="tabs"|absences\/planning/);
+  const requests = await planner.get('/commandement/absences');
+  assert.match(requests.text, /href="\/commandement\/absences" aria-current="page">Demandes</);
+  assert.match(requests.text, /href="\/commandement\/absences\/planning">Planning</);
+  const planning = await planner.get('/commandement/absences/planning');
   assert.equal(planning.status, 200);
-  assert.match(planning.text, /href="\/agent\/absences\/planning" aria-current="page">Planning</);
+  assert.match(planning.text, /href="\/commandement\/absences\/planning" aria-current="page">Planning</);
   assert.match(planning.text, /class="planning"/);
   assert.doesNotMatch(planning.text, /Déclarer une absence|Motif perso/);
   const founder = await loginAs(app, await createTestUser(db, { staff_role: 'founder' }));
-  assert.equal((await founder.get('/agent/absences/planning')).status, 200);
+  assert.equal((await founder.get('/commandement/absences/planning')).status, 200);
 });
 
 test('déclaration invalide : 400 et rien en base', async () => {
@@ -304,10 +306,10 @@ test('POST sans jeton CSRF : refusé', async () => {
 
 test('?mois invalide : 200 sur le mois courant ; liens de navigation', async () => {
   const { app, db } = await setup();
-  const res = await (await plannerOf(app, db)).get('/agent/absences/planning?mois=abc');
+  const res = await (await plannerOf(app, db)).get('/commandement/absences/planning?mois=abc');
   assert.equal(res.status, 200);
   const [year, month] = TODAY.split('-').map(Number);
-  assert.match(res.text, new RegExp(`/agent/absences/planning\\?mois=${monthKey({ year, month }, -1)}`));
+  assert.match(res.text, new RegExp(`/commandement/absences/planning\\?mois=${monthKey({ year, month }, -1)}`));
   assert.match(res.text, new RegExp(`mois=${monthKey({ year, month }, 1)}`));
   assert.match(res.text, new RegExp(`Planning de ${monthLabel({ year, month })}`));
   assert.match(res.text, /Mois précédent/);
@@ -354,8 +356,8 @@ test('validateAbsence : allowPastStart et exceptId', () => {
 // ---- Côté gestionnaire ----
 const audits = (db) => db.prepare("SELECT * FROM audit_log WHERE action LIKE 'absence.%' ORDER BY id").all();
 
-// Captain avec admin.access + absences.manage (aucun grade ne l'a par défaut).
-async function managerSetup({ perms = ['admin.access', 'absences.manage'] } = {}) {
+// Captain avec absences.manage (aucun grade ne l'a par défaut).
+async function managerSetup({ perms = ['absences.manage'] } = {}) {
   const { app, db, config } = makeApp();
   db.prepare('UPDATE ranks SET permissions = ? WHERE name = ?').run(JSON.stringify(perms), 'Captain');
   const manager = await createTestUser(db, { rankName: 'Captain' });
@@ -364,7 +366,7 @@ async function managerSetup({ perms = ['admin.access', 'absences.manage'] } = {}
   return { app, db, manager, agent };
 }
 
-async function adminPost(agent, path, fields = {}, from = '/admin/absences') {
+async function managerPost(agent, path, fields = {}, from = '/commandement/absences') {
   const page = await agent.get(from);
   return agent.post(path).type('form').send({ _csrf: csrfFrom(page), ...fields });
 }
@@ -376,12 +378,12 @@ async function ownedBy(db, rankName, status = 'pending', start = day(2), end = d
 }
 
 test('gestion : sans absences.manage → 403 (GET et POST), rien ne change', async () => {
-  const { db, agent } = await managerSetup({ perms: ['admin.access'] });
+  const { db, agent } = await managerSetup({ perms: ['audit.view'] });
   const { id } = await ownedBy(db, 'Officer I');
-  for (const path of ['/admin/absences', `/admin/absences/${id}/modifier`]) assert.equal((await agent.get(path)).status, 403);
-  const page = await agent.get('/admin');
+  for (const path of ['/commandement/absences', `/commandement/absences/${id}/modifier`]) assert.equal((await agent.get(path)).status, 403);
+  const page = await agent.get('/commandement');
   for (const path of ['valider', 'refuser', 'supprimer', 'modifier']) {
-    const res = await agent.post(`/admin/absences/${id}/${path}`).type('form').send({ _csrf: csrfFrom(page) });
+    const res = await agent.post(`/commandement/absences/${id}/${path}`).type('form').send({ _csrf: csrfFrom(page) });
     assert.equal(res.status, 403, path);
   }
   assert.equal(findAbsence(db, id).status, 'pending');
@@ -394,21 +396,21 @@ test('gestion : liste filtrée par autorité, motif visible, échappement', asyn
   db.prepare('UPDATE absences SET reason = ? WHERE id = ?').run('<b>gras</b>', mine.id);
   const above = await ownedBy(db, 'Commander');
   createAbsence(db, { userId: manager.id, start: day(1), end: day(2), reason: 'Ma propre absence', status: 'pending' });
-  const res = await agent.get('/admin/absences');
+  const res = await agent.get('/commandement/absences');
   assert.equal(res.status, 200);
   assert.match(res.text, /&lt;b&gt;gras&lt;\/b&gt;/);
   assert.doesNotMatch(res.text, /<b>gras/);
-  assert.match(res.text, new RegExp(`/admin/absences/${mine.id}/valider`));
-  assert.doesNotMatch(res.text, new RegExp(`/admin/absences/${above.id}/`));
+  assert.match(res.text, new RegExp(`/commandement/absences/${mine.id}/valider`));
+  assert.doesNotMatch(res.text, new RegExp(`/commandement/absences/${above.id}/`));
   assert.doesNotMatch(res.text, /Ma propre absence/);
 });
 
 test('gestion : valider une demande → approved, decided_by, audit, flash', async () => {
   const { db, agent, manager } = await managerSetup();
   const { id, badge } = await ownedBy(db, 'Officer I');
-  const res = await adminPost(agent, `/admin/absences/${id}/valider`);
+  const res = await managerPost(agent, `/commandement/absences/${id}/valider`);
   assert.equal(res.status, 302);
-  assert.equal(res.headers.location, '/admin/absences');
+  assert.equal(res.headers.location, '/commandement/absences');
   const row = findAbsence(db, id);
   assert.equal(row.status, 'approved');
   assert.equal(row.decided_by, manager.id);
@@ -417,9 +419,9 @@ test('gestion : valider une demande → approved, decided_by, audit, flash', asy
   assert.equal(log.target, `absence:${id}`);
   assert.equal(log.actor_id, manager.id);
   assert.equal(log.details, `${badge} : ${formatDay(day(2))} → ${formatDay(day(4))}`);
-  assert.match((await agent.get('/admin/absences')).text, /Absence validée/);
+  assert.match((await agent.get('/commandement/absences')).text, /Absence validée/);
   // déjà décidée : 404, aucun nouvel audit
-  assert.equal((await adminPost(agent, `/admin/absences/${id}/refuser`)).status, 404);
+  assert.equal((await managerPost(agent, `/commandement/absences/${id}/refuser`)).status, 404);
   assert.equal(findAbsence(db, id).status, 'approved');
   assert.equal(audits(db).length, 1);
 });
@@ -427,7 +429,7 @@ test('gestion : valider une demande → approved, decided_by, audit, flash', asy
 test('gestion : refuser une demande', async () => {
   const { db, agent, manager } = await managerSetup();
   const { id } = await ownedBy(db, 'Cadet');
-  assert.equal((await adminPost(agent, `/admin/absences/${id}/refuser`)).status, 302);
+  assert.equal((await managerPost(agent, `/commandement/absences/${id}/refuser`)).status, 302);
   assert.equal(findAbsence(db, id).status, 'refused');
   assert.equal(findAbsence(db, id).decided_by, manager.id);
   assert.equal(audits(db)[0].action, 'absence.refuse');
@@ -442,14 +444,14 @@ test('gestion : hors autorité, soi-même, inconnu, invalide → même 404, aucu
   let reference;
   for (const id of [above.id, peer.id, own, 99999, 'abc', '0']) {
     for (const action of ['valider', 'refuser', 'supprimer']) {
-      const res = await adminPost(agent, `/admin/absences/${id}/${action}`);
+      const res = await managerPost(agent, `/commandement/absences/${id}/${action}`);
       assert.equal(res.status, 404, `${id} ${action}`);
       reference ??= res.text;
       assert.equal(res.text, reference);
     }
-    const get = await agent.get(`/admin/absences/${id}/modifier`);
+    const get = await agent.get(`/commandement/absences/${id}/modifier`);
     assert.equal(get.status, 404, `GET ${id}`);
-    const post = await adminPost(agent, `/admin/absences/${id}/modifier`, { start_date: day(1), end_date: day(2), reason: 'x' });
+    const post = await managerPost(agent, `/commandement/absences/${id}/modifier`, { start_date: day(1), end_date: day(2), reason: 'x' });
     assert.equal(post.status, 404, `POST ${id}`);
   }
   assert.equal(JSON.stringify(rowsOf(db)), before);
@@ -459,14 +461,14 @@ test('gestion : hors autorité, soi-même, inconnu, invalide → même 404, aucu
 test('gestion : modifier accepte un début passé, exclut l\'absence elle-même du chevauchement, audit', async () => {
   const { db, agent } = await managerSetup();
   const { id, owner, badge } = await ownedBy(db, 'Officer I', 'approved', day(-5), day(2));
-  const form = await agent.get(`/admin/absences/${id}/modifier`);
+  const form = await agent.get(`/commandement/absences/${id}/modifier`);
   assert.equal(form.status, 200);
   assert.match(form.text, new RegExp(`value="${day(-5)}"`));
   assert.match(form.text, /Motif privé/);
-  const res = await adminPost(agent, `/admin/absences/${id}/modifier`,
-    { start_date: day(-4), end_date: day(3), reason: '  Nouveau   motif ' }, `/admin/absences/${id}/modifier`);
+  const res = await managerPost(agent, `/commandement/absences/${id}/modifier`,
+    { start_date: day(-4), end_date: day(3), reason: '  Nouveau   motif ' }, `/commandement/absences/${id}/modifier`);
   assert.equal(res.status, 302);
-  assert.equal(res.headers.location, '/admin/absences');
+  assert.equal(res.headers.location, '/commandement/absences');
   const row = findAbsence(db, id);
   assert.deepEqual([row.start_date, row.end_date, row.reason, row.status], [day(-4), day(3), 'Nouveau motif', 'approved']);
   const [log] = audits(db);
@@ -474,20 +476,20 @@ test('gestion : modifier accepte un début passé, exclut l\'absence elle-même 
   assert.equal(log.details, `${badge} : ${formatDay(day(-4))} → ${formatDay(day(3))}`);
   // chevauchement avec une autre absence du même agent : 400
   createAbsence(db, { userId: owner.id, start: day(10), end: day(12), reason: 'autre', status: 'pending' });
-  const bad = await adminPost(agent, `/admin/absences/${id}/modifier`,
-    { start_date: day(-4), end_date: day(11), reason: 'x' }, `/admin/absences/${id}/modifier`);
+  const bad = await managerPost(agent, `/commandement/absences/${id}/modifier`,
+    { start_date: day(-4), end_date: day(11), reason: 'x' }, `/commandement/absences/${id}/modifier`);
   assert.equal(bad.status, 400);
   assert.match(bad.text, /Une autre absence de cet agent couvre déjà ces dates\./);
   assert.doesNotMatch(bad.text, /Vous avez déjà/);
   assert.equal(findAbsence(db, id).end_date, day(3));
   assert.equal(audits(db).length, 1);
   // fin avant début : 400
-  const inv = await adminPost(agent, `/admin/absences/${id}/modifier`,
-    { start_date: day(5), end_date: day(4), reason: 'x' }, `/admin/absences/${id}/modifier`);
+  const inv = await managerPost(agent, `/commandement/absences/${id}/modifier`,
+    { start_date: day(5), end_date: day(4), reason: 'x' }, `/commandement/absences/${id}/modifier`);
   assert.equal(inv.status, 400);
   // début à plus de 12 mois : 400 aussi côté gestion
-  const far = await adminPost(agent, `/admin/absences/${id}/modifier`,
-    { start_date: day(366), end_date: day(367), reason: 'x' }, `/admin/absences/${id}/modifier`);
+  const far = await managerPost(agent, `/commandement/absences/${id}/modifier`,
+    { start_date: day(366), end_date: day(367), reason: 'x' }, `/commandement/absences/${id}/modifier`);
   assert.equal(far.status, 400);
   assert.match(far.text, /12 prochains mois/);
 });
@@ -495,7 +497,7 @@ test('gestion : modifier accepte un début passé, exclut l\'absence elle-même 
 test('gestion : supprimer', async () => {
   const { db, agent } = await managerSetup();
   const { id, badge } = await ownedBy(db, 'Officer I', 'approved');
-  const res = await adminPost(agent, `/admin/absences/${id}/supprimer`);
+  const res = await managerPost(agent, `/commandement/absences/${id}/supprimer`);
   assert.equal(res.status, 302);
   assert.equal(findAbsence(db, id), undefined);
   const [log] = audits(db);
@@ -506,7 +508,7 @@ test('gestion : supprimer', async () => {
 test('gestion : POST sans jeton CSRF refusé', async () => {
   const { db, agent } = await managerSetup();
   const { id } = await ownedBy(db, 'Officer I');
-  const res = await agent.post(`/admin/absences/${id}/valider`).type('form').send({});
+  const res = await agent.post(`/commandement/absences/${id}/valider`).type('form').send({});
   assert.equal(res.status, 403);
   assert.equal(findAbsence(db, id).status, 'pending');
 });
@@ -517,12 +519,12 @@ test('tableau de bord : section et nombre de demandes en attente seulement avec 
   await ownedBy(db, 'Cadet');
   await ownedBy(db, 'Commander'); // hors autorité : non compté
   createAbsence(db, { userId: manager.id, start: day(1), end: day(2), reason: 'r', status: 'pending' }); // la sienne : non comptée
-  const res = await agent.get('/admin');
-  assert.match(res.text, /href="\/admin\/absences"/);
+  const res = await agent.get('/commandement');
+  assert.match(res.text, /href="\/commandement\/absences"/);
   assert.match(res.text, /2 demandes en attente\./);
-  const none = await managerSetup({ perms: ['admin.access'] });
-  const page = await none.agent.get('/admin');
-  assert.doesNotMatch(page.text, /href="\/admin\/absences"/);
+  const none = await managerSetup({ perms: ['audit.view'] });
+  const page = await none.agent.get('/commandement');
+  assert.doesNotMatch(page.text, /href="\/commandement\/absences"/);
   const empty = await managerSetup();
-  assert.match((await empty.agent.get('/admin')).text, /Aucune demande en attente\./);
+  assert.match((await empty.agent.get('/commandement')).text, /Aucune demande en attente\./);
 });

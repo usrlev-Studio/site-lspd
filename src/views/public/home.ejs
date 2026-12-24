@@ -1,151 +1,77 @@
 <section class="banner">
-  <img class="banner-image" src="/img/commissariat-1280.webp"
-    srcset="/img/commissariat-720.webp 720w, /img/commissariat-1280.webp 1280w, /img/commissariat-2400.webp 2400w"
+  <img class="banner-image" src="<%= asset('/img/commissariat-1280.webp') %>"
+    srcset="<%= asset('/img/commissariat-720.webp') %> 720w, <%= asset('/img/commissariat-1280.webp') %> 1280w, <%= asset('/img/commissariat-2400.webp') %> 2400w"
     sizes="100vw" alt="" width="2400" height="1273" fetchpriority="high">
   <div class="container banner-content">
-    <div class="banner-intro">
-      <h1>Protéger et servir Los Santos</h1>
-      <p class="lead">Le site officiel du Los Santos Police Department, au service des habitants de Los Santos.</p>
-      <div class="hero-actions">
-        <a class="button button-link" href="#recrutement">Rejoindre le LSPD</a>
-        <% if (locals.user) { %>
-          <a class="button button-link button-ghost" href="/agent">Ouvrir l'espace agent</a>
-        <% } else { %>
-          <a class="button button-link button-ghost" href="/connexion">Connexion agent</a>
-        <% } %>
-      </div>
+    <h1>Votre sécurité, notre devoir</h1>
+    <p class="banner-sub">Le site officiel du Los Santos Police Department.</p>
+  </div>
+</section>
+<section class="news-box" aria-labelledby="news-box-title">
+  <div class="container news-inner">
+    <header class="news-head">
+      <span class="news-light" aria-hidden="true"></span>
+      <h2 class="news-box-title" id="news-box-title">Actualités</h2>
+    </header>
+    <% if (!news.length) { %>
+      <p class="news-box-empty">Aucune actualité pour le moment.</p>
+    <% } else { %>
+      <ul class="news-list">
+        <% news.forEach((item) => { %>
+          <li>
+            <a href="/annonces/<%= item.id %>">
+              <span class="news-meta"><span class="news-kind"><%= item.kind %></span> <span><%= formatDate(item.created_at) %></span></span>
+              <span class="news-headline"><%= item.title %></span>
+            </a>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+    <div class="news-foot">
+      <a class="news-all" href="/actualites">Toutes les actualités</a>
     </div>
-    <section class="news-box" aria-labelledby="news-box-title">
-      <header class="news-head">
-        <span class="news-light" aria-hidden="true"></span>
-        <h2 class="news-box-title" id="news-box-title">Actualités</h2>
-      </header>
-      <% if (!news.length) { %>
-        <p class="news-box-empty">Aucune actualité pour le moment.</p>
-      <% } else { %>
-        <ul class="news-list">
-          <% news.forEach((item) => { %>
-            <li>
-              <a href="/annonces/<%= item.id %>">
-                <span class="news-meta"><span class="news-kind"><%= item.kind %></span> <span><%= formatDate(item.created_at) %></span></span>
-                <span class="news-headline"><%= item.title %></span>
-              </a>
-            </li>
-          <% }) %>
-        </ul>
-      <% } %>
-      <div class="news-foot">
-        <a class="news-all" href="/actualites">Toutes les actualités</a>
-      </div>
+  </div>
+</section>
+<section class="container chief" aria-labelledby="chief-title">
+  <h2 class="visually-hidden" id="chief-title">Le mot du Chief</h2>
+  <img class="chief-portrait" src="<%= asset('/img/chief-ross.webp') %>" alt="Portrait de Harley Ross, Chief of Police" width="480" height="600" loading="lazy">
+  <figure class="chief-note">
+    <blockquote class="chief-quote">
+      <p>« Un problème, une information, une question : la porte du commissariat de Mission Row vous est ouverte, de jour comme de nuit. »</p>
+    </blockquote>
+    <figcaption class="chief-sign"><strong>Harley Ross</strong> <span>Chief of Police</span></figcaption>
+  </figure>
+</section>
+<div class="container">
+  <div class="home-info">
+    <section class="home-info-col" id="recrutement" aria-labelledby="recrutement-title">
+      <h2 id="recrutement-title">Rejoindre le LSPD</h2>
+      <p class="home-info-lead">Majeur, casier judiciaire vierge, disponible plusieurs soirs par semaine, du sang-froid et le sens du service : le département recrute régulièrement de nouveaux cadets.</p>
+      <ol class="join-steps">
+        <li><strong>Candidature</strong> Dossier déposé à l'accueil du commissariat de Mission Row.</li>
+        <li><strong>Entretien</strong> Entretien de motivation avec un officier.</li>
+        <li><strong>Académie</strong> Formation de cadet : procédures, conduite et usage de la force.</li>
+        <li><strong>Affectation</strong> Patrouille aux côtés d'un officier confirmé.</li>
+      </ol>
+      <a class="button button-link button-red" href="/actualites">Voir les annonces de recrutement</a>
+    </section>
+    <section class="home-info-col" id="contact" aria-labelledby="contact-title">
+      <h2 id="contact-title">Urgences et contacts</h2>
+      <dl class="contact-list">
+        <div class="contact-emergency">
+          <dt><span class="contact-number">911</span> Urgence</dt>
+          <dd>Vie en danger, crime ou délit en cours, accident grave : appelez immédiatement.</dd>
+        </div>
+        <div>
+          <dt><span class="contact-number">311</span> Hors urgence</dt>
+          <dd>Signalement sans danger immédiat, renseignement ou suivi d'un dossier.</dd>
+        </div>
+        <div>
+          <dt>Commissariat de Mission Row</dt>
+          <dd>Accueil du public ouvert 24 h/24, 7 j/7, pour les plaintes et les démarches.</dd>
+        </div>
+      </dl>
     </section>
   </div>
-</section>
-
-<div class="container">
-  <nav class="services" aria-label="Accès rapides">
-    <a class="service" href="/actualites">
-      <strong>Actualités</strong>
-      <span>Avis à la population, interventions et annonces du service.</span>
-    </a>
-    <a class="service" href="#recrutement">
-      <strong>Recrutement</strong>
-      <span>Conditions et étapes pour rejoindre nos rangs.</span>
-    </a>
-    <a class="service service-urgence" href="#contact">
-      <strong>Urgence : 911</strong>
-      <span>Hors urgence : 311. Accueil du commissariat ouvert 24 h/24.</span>
-    </a>
-    <a class="service" href="<%= locals.user ? '/agent' : '/connexion' %>">
-      <strong>Espace agent</strong>
-      <span>Accès réservé aux membres du LSPD.</span>
-    </a>
-  </nav>
 </div>
-
-<section class="container home-section" id="missions" aria-labelledby="missions-title">
-  <div class="section-head">
-    <h2 id="missions-title">Nos missions</h2>
-    <p class="lead">Le Los Santos Police Department veille chaque jour à la sécurité des habitants, des commerces et des visiteurs de Los Santos.</p>
-  </div>
-  <div class="missions">
-    <article class="mission">
-      <h3>Sécurité publique</h3>
-      <p>Patrouilles de jour comme de nuit, intervention sur les appels d'urgence et maintien de l'ordre sur tout le territoire.</p>
-    </article>
-    <article class="mission">
-      <h3>Enquêtes</h3>
-      <p>Recherche des auteurs d'infractions, recueil des preuves et accompagnement des victimes jusqu'au dépôt de plainte.</p>
-    </article>
-    <article class="mission">
-      <h3>Proximité et prévention</h3>
-      <p>Présence dans les quartiers, sécurité routière et actions de prévention auprès des habitants.</p>
-    </article>
-  </div>
-  <ul class="values" aria-label="Nos valeurs">
-    <li><strong>Intégrité</strong> Agir avec honnêteté, dans le respect de la loi.</li>
-    <li><strong>Respect</strong> Traiter chaque personne avec dignité.</li>
-    <li><strong>Engagement</strong> Servir la population avant tout.</li>
-  </ul>
-</section>
-
-<section class="container home-section chief" aria-labelledby="chief-title">
-  <img class="chief-portrait" src="/img/chief-ross.webp" alt="Portrait de Harley Ross, Chief of Police" width="480" height="600" loading="lazy">
-  <div>
-    <div class="section-head">
-      <h2 id="chief-title">Le mot du Chief</h2>
-    </div>
-    <blockquote class="chief-quote">
-      <p>Chaque jour, les femmes et les hommes du LSPD patrouillent dans vos rues, répondent à vos appels et accompagnent les victimes. Notre travail n'a de sens qu'avec la confiance des habitants de Los Santos.</p>
-      <p>Un problème, une information, une question : la porte du commissariat de Mission Row vous est ouverte, de jour comme de nuit.</p>
-    </blockquote>
-    <p class="chief-sign"><strong>Harley Ross</strong> Chief of Police</p>
-  </div>
-</section>
-
-<section class="recruit" id="recrutement" aria-labelledby="recrutement-title">
-  <div class="container recruit-inner">
-    <div>
-      <h2 id="recrutement-title">Rejoindre le LSPD</h2>
-      <p class="lead">Vous voulez servir Los Santos ? Le département recrute régulièrement de nouveaux cadets.</p>
-      <ul class="checklist">
-        <li>Être majeur et avoir un casier judiciaire vierge</li>
-        <li>Être disponible plusieurs soirs par semaine</li>
-        <li>Faire preuve de sang-froid et de sens du service</li>
-      </ul>
-      <a class="button button-link" href="/actualites">Voir les annonces de recrutement</a>
-    </div>
-    <div class="steps-card">
-      <h3>Comment postuler</h3>
-      <ol class="steps">
-        <li><strong>Candidature</strong> Déposez votre dossier à l'accueil du commissariat de Mission Row.</li>
-        <li><strong>Entretien</strong> Un officier vous reçoit pour un entretien de motivation.</li>
-        <li><strong>Académie</strong> Formation de cadet : procédures, conduite et usage de la force.</li>
-        <li><strong>Affectation</strong> Prise de poste en patrouille aux côtés d'un officier confirmé.</li>
-      </ol>
-    </div>
-  </div>
-</section>
-
-<section class="container home-section" id="contact" aria-labelledby="contact-title">
-  <div class="section-head">
-    <h2 id="contact-title">Urgences et contacts</h2>
-  </div>
-  <div class="contacts">
-    <div class="contact-card contact-emergency">
-      <h3>Urgence</h3>
-      <p class="contact-number">911</p>
-      <p>Vie en danger, crime ou délit en cours, accident grave : appelez immédiatement.</p>
-    </div>
-    <div class="contact-card">
-      <h3>Commissariat de Mission Row</h3>
-      <p>Mission Row, Los Santos</p>
-      <p>Accueil du public ouvert 24 h/24, 7 j/7, pour les plaintes et les démarches.</p>
-    </div>
-    <div class="contact-card">
-      <h3>Hors urgence</h3>
-      <p class="contact-number">311</p>
-      <p>Signalement sans danger immédiat, renseignement ou suivi d'un dossier.</p>
-    </div>
-  </div>
-</section>
 <% if (news.length > 1) { %><script src="<%= asset('/js/news-ticker.js') %>" defer></script><% } %>

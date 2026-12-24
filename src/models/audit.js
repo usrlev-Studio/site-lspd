@@ -22,7 +22,7 @@ export function auditPage(db, rawPage, { includeFounderCreate }) {
   return { items: rows.slice(0, PER_PAGE), page, hasPrev: page > 1, hasNext: rows.length > PER_PAGE };
 }
 
-// Les dernières entrées, pour le tableau de bord de l'administration.
+// Les dernières entrées, pour l'accueil du Commandement.
 export const latestAudit = (db, count, { includeFounderCreate }) => listAudit(db, { includeFounderCreate, limit: count, offset: 0 });
 
 const ACTION_LABELS = {
@@ -33,6 +33,7 @@ const ACTION_LABELS = {
   'account.password_changed': 'Changement de mot de passe',
   'account.2fa_enabled': 'Activation de la 2FA',
   'account.2fa_disabled': 'Désactivation de la 2FA',
+  'account.2fa_skipped': 'Refus de la 2FA proposée',
   'account.reset': 'Réinitialisation de compte',
   'announcement.create': 'Création d\'annonce',
   'announcement.update': 'Modification d\'annonce',
@@ -42,6 +43,7 @@ const ACTION_LABELS = {
   'page.delete': 'Suppression de document',
   'user.create': 'Création de compte',
   'user.update': 'Modification de compte',
+  'user.rank_change': 'Changement de grade',
   'user.deactivate': 'Désactivation de compte',
   'user.reactivate': 'Réactivation de compte',
   'user.reset_password': 'Réinitialisation du mot de passe',

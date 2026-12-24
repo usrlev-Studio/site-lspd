@@ -30,6 +30,21 @@ const MIGRATIONS = [
     decided_by INTEGER REFERENCES users(id) ON DELETE SET NULL, decided_at INTEGER,
     created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, CHECK (end_date >= start_date));
     CREATE INDEX idx_absences_dates ON absences(status, start_date, end_date);`),
+  // « Continuer sans 2FA » est retenu : l'activation n'est plus proposée à chaque connexion.
+  (db) => db.exec('ALTER TABLE users ADD COLUMN totp_prompt_skipped INTEGER NOT NULL DEFAULT 0'),
+  // L'Administration (grades et permissions) devient réservée au staff : ses deux permissions quittent les grades.
+  (db) => {
+    const update = db.prepare('UPDATE ranks SET permissions = ? WHERE id = ?');
+    for (const rank of db.prepare('SELECT id, permissions FROM ranks').all()) {
+      const perms = JSON.parse(rank.permissions);
+      const kept = perms.filter((p) => p !== 'admin.access' && p !== 'ranks.manage');
+      if (kept.length !== perms.length) update.run(JSON.stringify(kept), rank.id);
+    }
+  },
+  // Index des recherches par agent et de la liste complète des annonces, qui parcouraient toute la table.
+  (db) => db.exec(`CREATE INDEX idx_absences_user ON absences(user_id, start_date);
+    CREATE INDEX idx_backup_codes_user ON backup_codes(user_id);
+    CREATE INDEX idx_ann_date ON announcements(created_at DESC, id DESC);`),
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

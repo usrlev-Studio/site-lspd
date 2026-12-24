@@ -1,6 +1,0 @@
-node_modules/
-data/
-.env
-.superpowers/
-test-results/
-playwright-report/

@@ -1,4 +1,4 @@
-import { PERMISSIONS, hasPermission } from './permissions.js';
+import { PERMISSIONS, canCommand, hasPermission, isStaff } from './permissions.js';
 
 export function requireAuth(req, res, next) {
   if (!req.user) return res.redirect('/connexion');
@@ -14,8 +14,19 @@ export function enforceAccountGates(req, res, next) {
   return req.path === '/compte/mot-de-passe' ? next() : res.redirect('/compte/mot-de-passe');
 }
 
-// La 2FA est proposée (non imposée) à la connexion des comptes admin.access qui ne l'ont pas.
-export const suggest2fa = (user) => !user.totp_enabled && hasPermission(user, 'admin.access');
+// La 2FA est proposée (non imposée) à la connexion des comptes qui ont accès au Commandement (staff compris)
+// et ne l'ont pas, tant qu'ils n'ont pas choisi « Continuer sans 2FA ».
+export const suggest2fa = (user) => !user.totp_enabled && !user.totp_prompt_skipped && canCommand(user);
+
+// Garde d'un espace entier : connexion exigée, puis la condition d'accès, sinon 403.
+const requireAccess = (allowed) => (req, res, next) => {
+  if (!req.user) return res.redirect('/connexion');
+  if (!allowed(req.user)) return res.page('errors/403', { title: 'Accès refusé' }, 403);
+  return next();
+};
+
+export const requireStaff = requireAccess(isStaff);
+export const requireCommand = requireAccess(canCommand);
 
 function assertKnown(perms) {
   if (!perms.length) throw new Error('requireAnyPermission : au moins une permission');
@@ -34,8 +45,10 @@ export const requireAnyPermission = (...perms) => {
 
 export const requirePermission = (perm) => requireAnyPermission(perm);
 
-// Expose can(perm) à toutes les vues et gestionnaires (faux sans utilisateur).
+// Expose can(perm) et l'accès aux deux espaces de gestion à toutes les vues (faux sans utilisateur).
 export function exposePermissions(req, res, next) {
   res.locals.can = (perm) => hasPermission(req.user, perm);
+  res.locals.isStaff = isStaff(req.user);
+  res.locals.canCommand = canCommand(req.user);
   next();
 }

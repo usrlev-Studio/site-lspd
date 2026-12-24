@@ -1,0 +1,54 @@
+<%
+  // Une entrée par outil du Commandement, affichée seulement avec la permission correspondante.
+  const sections = [
+    { perm: 'users.manage', href: '/commandement/comptes', label: 'Comptes', hint: 'Créer les agents, modifier et désactiver leurs comptes.' },
+    { perm: 'users.rank', href: '/agent/hierarchie', label: 'Grades des agents', hint: 'Changer le grade d\'un agent depuis la hiérarchie.' },
+    { perm: 'absences.manage', href: '/commandement/absences', label: 'Absences',
+      hint: pendingAbsences ? `${pendingAbsences} demande${pendingAbsences > 1 ? 's' : ''} en attente.` : 'Aucune demande en attente.' },
+    { perm: 'announcements.manage', href: '/commandement/annonces', label: 'Annonces', hint: 'Publier et modérer les annonces.' },
+    { perm: 'pages.manage', href: '/commandement/documents', label: 'Documents', hint: 'Miranda, codes radio et autres documents.' },
+    { perm: 'defcon.manage', href: '/commandement/defcon', label: 'DEFCON', hint: 'Niveau d\'alerte affiché en haut du site.' },
+    { perm: 'audit.view', href: '/commandement/journal', label: 'Journal', hint: 'Historique des actions sensibles.' },
+  ].filter((s) => can(s.perm));
+%>
+<section class="agent-hero">
+  <div class="container agent-hero-inner">
+    <div class="agent-hello">
+      <h1>Commandement</h1>
+      <p class="agent-alert">
+        <span class="defcon-badge defcon-<%= defcon.level %>">DEFCON <%= defcon.level %></span>
+        <span><%= defcon.label %></span>
+      </p>
+    </div>
+  </div>
+</section>
+
+<div class="container agent-body<%= journal ? '' : ' agent-body-single' %>">
+  <nav class="agent-tiles" aria-label="Commandement">
+    <% sections.forEach((s) => { %>
+      <a class="quick-link" href="<%= s.href %>">
+        <strong><%= s.label %></strong>
+        <span><%= s.hint %></span>
+      </a>
+    <% }) %>
+  </nav>
+
+  <% if (journal) { %>
+    <section class="agent-panel" aria-labelledby="admin-journal-title">
+      <h2 id="admin-journal-title">Dernières actions</h2>
+      <% if (!journal.length) { %>
+        <p class="muted">Aucune entrée.</p>
+      <% } else { %>
+        <ul class="panel-list">
+          <% journal.forEach((e) => { %>
+            <li>
+              <span class="panel-title"><%= actionLabel(e.action) %></span>
+              <span class="panel-meta"><span><%= e.actor_first_name ? `${e.actor_first_name} ${e.actor_last_name}` : "—" %></span><span class="mono"><%= formatDateTime(e.created_at) %></span></span>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+      <a class="panel-all" href="/commandement/journal">Tout le journal</a>
+    </section>
+  <% } %>
+</div>

@@ -18,9 +18,12 @@ test('GET / renvoie 200 avec les en-têtes de sécurité', async () => {
   assert.match(res.headers['strict-transport-security'], /max-age=/);
   assert.match(res.text, /class="news-box"/);
   assert.match(res.text, /Aucune actualité pour le moment/);
-  assert.match(res.text, /Protéger et servir Los Santos/);
-  assert.match(res.text, /<h2 id="chief-title">Le mot du Chief<\/h2>/);
-  assert.match(res.text, /<p class="chief-sign"><strong>Harley Ross<\/strong> Chief of Police<\/p>/);
+  assert.match(res.text, /<h1>Votre sécurité, notre devoir<\/h1>/);
+  assert.match(res.text, /<h2 class="visually-hidden" id="chief-title">Le mot du Chief<\/h2>/);
+  assert.match(res.text, /<figcaption class="chief-sign"><strong>Harley Ross<\/strong> <span>Chief of Police<\/span><\/figcaption>/);
+  // Les liens du menu (Recrutement, Contact, Urgence : 911) pointent vers ces ancres de l'accueil.
+  assert.match(res.text, /id="recrutement"/);
+  assert.match(res.text, /id="contact"/);
 });
 
 test('CSS versionné par empreinte : l\'URL change avec le contenu, le fichier reste servi', async () => {
@@ -48,13 +51,22 @@ test('la police du site est servie localement (aucune ressource externe)', async
   assert.equal(font.headers['content-type'], 'font/woff2');
   const css = await request(app).get('/css/app.css');
   assert.match(css.text, /url\("\/fonts\/archivo-variable\.woff2"\)/);
+  for (const name of ['unbounded-variable', 'caveat-variable']) {
+    assert.match(css.text, new RegExp(`url\\("/fonts/${name}\\.woff2"\\)`));
+    const file = await request(app).get(`/fonts/${name}.woff2`);
+    assert.equal(file.status, 200);
+    assert.equal(file.headers['content-type'], 'font/woff2');
+  }
   assert.doesNotMatch(css.text, /https?:\/\//);
 });
 
 test('les vues ne contiennent ni script inline ni style inline', async () => {
   const { app } = makeApp();
   const { text } = await request(app).get('/');
-  assert.doesNotMatch(text, /<script/i);
+  // Seuls des fichiers du site, sans contenu entre les balises (la CSP refuserait tout script inline).
+  const scripts = text.match(/<script\b[^>]*>[\s\S]*?<\/script>/gi) ?? [];
+  assert.equal(scripts.length, (text.match(/<script\b/gi) ?? []).length);
+  for (const tag of scripts) assert.match(tag, /^<script src="\/js\/[\w-]+\.js\?v=[0-9a-f]{10}"( defer)?><\/script>$/);
   assert.doesNotMatch(text, /\sstyle=/i);
   assert.doesNotMatch(text, /\son\w+=/i);
 });
@@ -154,8 +166,8 @@ test('la page d\'erreur elle-même échoue → texte « Erreur interne », ni ga
   const log = t.mock.method(console, 'error', () => {});
   const { app } = makeApp({
     routes: (a) => a.get('/__boom', (req, res) => {
-      res.locals.user = {}; // l'en-tête appelle alors can(), qui échoue : le gabarit de la page 500 ne se rend pas
-      res.locals.can = () => { throw new Error('vue cassée'); };
+      // Le bandeau DEFCON de l'en-tête lit ce niveau, qui échoue : le gabarit de la page 500 ne se rend pas.
+      res.locals.defcon = new Proxy({}, { get() { throw new Error('vue cassée'); } });
       throw new Error('secret interne');
     }),
   });

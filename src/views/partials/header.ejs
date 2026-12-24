@@ -35,9 +35,10 @@
         <details class="nav-menu">
           <summary class="nav-cta">Mon espace</summary>
           <div class="nav-menu-list">
+            <% if (isStaff) { %><a class="nav-menu-band nav-menu-admin" href="/admin">Administration</a><% } %>
+            <% if (canCommand) { %><a class="nav-menu-band nav-menu-command" href="/commandement">Commandement</a><% } %>
             <a href="/agent">Espace agent</a>
             <a href="/agent/absences">Absences</a>
-            <% if (can("admin.access")) { %><a href="/admin">Administration</a><% } %>
             <a href="/compte">Mon compte</a>
             <form class="inline-form" method="post" action="/deconnexion">
               <input type="hidden" name="_csrf" value="<%= locals.csrfToken %>">
@@ -45,6 +46,7 @@
             </form>
           </div>
         </details>
+        <script src="<%= asset('/js/nav-menu.js') %>" defer></script>
       <% } else { %>
         <a class="nav-cta" href="/connexion">Connexion</a>
       <% } %>

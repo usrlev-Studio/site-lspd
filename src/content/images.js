@@ -4,9 +4,10 @@ import { join } from 'node:path';
 import multer from 'multer';
 import sharp from 'sharp';
 
+// Tout est gardé en mémoire : les formulaires ont moins de 10 champs, la marge reste donc faible (20 × 200 Ko au pire).
 const parseSingle = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 50, fieldSize: 200 * 1024, parts: 51, fieldNameSize: 100 },
+  limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 20, fieldSize: 200 * 1024, parts: 21, fieldNameSize: 100 },
 }).single('image');
 
 // Multipart global, réservé aux sessions authentifiées (un anonyme n'est jamais bufferisé : le CSRF le refusera).

@@ -1,5 +1,6 @@
 const UPDATABLE = new Set(['email', 'first_name', 'last_name', 'badge', 'rank_id', 'staff_role', 'password_hash',
-  'must_change_password', 'totp_secret_enc', 'totp_last_step', 'active', 'failed_logins', 'locked_until', 'photo_upload_id']);
+  'must_change_password', 'totp_secret_enc', 'totp_last_step', 'totp_prompt_skipped', 'active', 'failed_logins',
+  'locked_until', 'photo_upload_id']);
 
 export const findUserByEmail = (db, email) => db.prepare('SELECT * FROM users WHERE email = ?').get(email);
 export const findUserByBadge = (db, badge) => db.prepare('SELECT id FROM users WHERE badge = ?').get(badge);
@@ -8,11 +9,11 @@ export const findUserById = (db, id) => db.prepare('SELECT * FROM users WHERE id
 export function loadSessionUser(db, id) {
   const row = db.prepare(`SELECT u.id, u.email, u.first_name, u.last_name, u.badge, u.rank_id, r.name AS rank_name,
       r.position AS rank_position, r.permissions AS rank_permissions, u.staff_role, u.must_change_password,
-      u.totp_secret_enc IS NOT NULL AS totp_enabled, u.active, u.photo_upload_id
+      u.totp_secret_enc IS NOT NULL AS totp_enabled, u.totp_prompt_skipped, u.active, u.photo_upload_id
     FROM users u JOIN ranks r ON r.id = u.rank_id WHERE u.id = ?`).get(id);
   if (!row) return undefined;
   return { ...row, rank_permissions: JSON.parse(row.rank_permissions), must_change_password: !!row.must_change_password,
-    totp_enabled: !!row.totp_enabled, active: !!row.active };
+    totp_enabled: !!row.totp_enabled, totp_prompt_skipped: !!row.totp_prompt_skipped, active: !!row.active };
 }
 
 export function createUser(db, { email, first_name, last_name, badge, rank_id, staff_role = null, password_hash,
@@ -33,9 +34,11 @@ export function updateUser(db, id, fields) {
 }
 
 const LIST_SQL = `SELECT u.id, u.email, u.first_name, u.last_name, u.badge, u.rank_id, r.name AS rank_name,
-    r.position AS rank_position, u.staff_role, u.active, u.photo_upload_id
+    r.position AS rank_position, r.permissions AS rank_permissions, u.staff_role, u.active, u.photo_upload_id
   FROM users u JOIN ranks r ON r.id = u.rank_id`;
 
-export const listUsers = (db) => db.prepare(`${LIST_SQL} ORDER BY r.position DESC, u.last_name, u.first_name`).all();
+const withPermissions = (rows) => rows.map((r) => ({ ...r, rank_permissions: JSON.parse(r.rank_permissions) }));
+
+export const listUsers = (db) => withPermissions(db.prepare(`${LIST_SQL} ORDER BY r.position DESC, u.last_name, u.first_name`).all());
 export const listActiveUsersByRank = (db) =>
-  db.prepare(`${LIST_SQL} WHERE u.active = 1 ORDER BY r.position DESC, u.last_name, u.first_name`).all();
+  withPermissions(db.prepare(`${LIST_SQL} WHERE u.active = 1 ORDER BY r.position DESC, u.last_name, u.first_name`).all());

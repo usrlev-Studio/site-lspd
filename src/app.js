@@ -13,6 +13,7 @@ import { accountRoutes } from './routes/account.js';
 import { mediaRoutes } from './routes/media.js';
 import { publicRoutes } from './routes/public.js';
 import { adminRoutes } from './routes/admin/index.js';
+import { commandRoutes } from './routes/command/index.js';
 import { renderMarkdown } from './content/markdown.js';
 import { multipartImage } from './content/images.js';
 import { assetUrl } from './assets.js';
@@ -77,12 +78,21 @@ export function createApp({ db, config, routes }) {
     referrerPolicy: { policy: 'same-origin' },
     strictTransportSecurity: { maxAge: 31536000, includeSubDomains: true },
   }));
+  // Le site n'utilise aucune de ces fonctions du navigateur : elles sont coupées.
+  app.use((req, res, next) => {
+    res.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+    next();
+  });
   app.use(pageRenderer);
   app.use(express.urlencoded({ extended: false, limit: '200kb' }));
   // Les URL versionnées par asset() (`?v=<empreinte>`) changent avec le contenu : cache long et sans revalidation,
   // pour que la page suivante ait son CSS tout de suite (sinon Chrome annule la transition entre pages).
+  // Les polices changent très rarement : 30 jours sans revalidation.
   app.use(express.static(PUBLIC_DIR, {
-    setHeaders(res) { if (res.req.query.v) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); },
+    setHeaders(res, filePath) {
+      if (res.req.query.v) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      else if (filePath.endsWith('.woff2')) res.setHeader('Cache-Control', 'public, max-age=2592000');
+    },
   }));
   // Niveau DEFCON du bandeau, présent sur toutes les pages (une lecture SQLite par requête).
   app.use((req, res, next) => { res.locals.defcon = getDefcon(db); next(); });
@@ -99,6 +109,7 @@ export function createApp({ db, config, routes }) {
   app.use(agentRoutes());
   app.use(accountRoutes());
   app.use(mediaRoutes());
+  app.use(commandRoutes());
   app.use(adminRoutes());
   routes?.(app);
 

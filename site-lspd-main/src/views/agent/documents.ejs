@@ -1,9 +1,0 @@
-<h1>Documents</h1>
-<p><a href="/agent">« Espace agent</a></p>
-<% if (!pages.length) { %><div class="card empty">Aucun document disponible.</div><% } %>
-<% pages.forEach((p) => { %>
-  <article class="card">
-    <h2 class="announcement-title"><a href="/agent/documents/<%= p.slug %>"><%= p.title %></a></h2>
-    <span class="mono muted">Mis à jour le <%= formatDate(p.updated_at) %></span>
-  </article>
-<% }) %>
