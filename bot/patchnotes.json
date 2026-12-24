@@ -107,5 +107,14 @@
     "items": [
       "Plus de balayage quand on clique vers la page où l'on est déjà (par exemple « Accueil » depuis l'accueil) : la page se recharge directement."
     ]
+  },
+  {
+    "id": "2026-12-24-3",
+    "date": "2026-12-24",
+    "title": "Codes radio en tableau",
+    "items": [
+      "Codes radio : nouvelle liste, présentée en tableau sur deux colonnes, lisible d'un coup d'œil. Le 10-99 (urgence, toutes les unités) est en rouge.",
+      "Pages du site : le contenu commence plus haut, juste sous le menu."
+    ]
   }
 ]

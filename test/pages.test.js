@@ -230,6 +230,8 @@ test('liste agent : ordre sort_order puis titre', async () => {
 test('seed : codes radio sans doublon, rappel Miranda scindé', () => {
   const { db } = makeApp();
   const radio = findPageBySlug(db, 'codes-radio').body_md;
+  assert.match(radio, /^## Codes radio\n/);
+  assert.match(radio, /\| 10-99 \| \*\*URGENT\*\* : toutes les unités demandées \|\n\n## Codes de situation/);
   assert.match(radio, /\| Code 3 \| Urgence : gyrophares et sirène \|/);
   const meanings = [...radio.matchAll(/^\| (?:10-\d+|Code \d) \| (.+) \|$/gm)].map((m) => m[1].toLowerCase());
   assert.equal(new Set(meanings).size, meanings.length);
