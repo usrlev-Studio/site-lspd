@@ -174,13 +174,22 @@ test('accès : sans pages.manage → 403 ; apercu ouvert à pages.manage seul', 
   assert.match(prev.body.html, /<strong>x<\/strong>/);
 });
 
-test('/agent : liens, Administration seulement pour le staff', async () => {
+test('/agent : liens ; boutons Espace Administration (staff) et Espace Commandement (gradés)', async () => {
   const { app, db, config } = makeApp();
   const plain = await (await loginAs(app, await createTestUser(db))).get('/agent');
-  for (const h of ['/agent/hierarchie', '/agent/documents', '/agent/annonces', '/compte']) assert.match(plain.text, new RegExp(`href="${h}"`));
-  assert.doesNotMatch(plain.text, /href="\/admin"/);
+  for (const h of ['/agent/hierarchie', '/agent/documents', '/agent/annonces', '/agent/absences']) {
+    assert.match(plain.text, new RegExp(`class="quick-link" href="${h}"`));
+  }
+  assert.match(plain.text, /class="agent-card-foot" href="\/compte">Mon compte</);
+  assert.doesNotMatch(plain.text, /agent-spaces|Espace Administration|Espace Commandement/);
+  const grade = await actor(app, db, config, { rankName: 'Chief of Police' });
+  const gradePage = (await grade.agent.get('/agent')).text;
+  assert.match(gradePage, /class="agent-space agent-space-command" href="\/commandement">Espace Commandement</);
+  assert.doesNotMatch(gradePage, /Espace Administration/);
   const { agent } = await actor(app, db, config, { staff_role: 'admin' });
-  assert.match((await agent.get('/agent')).text, /class="quick-link agent-tile-admin" href="\/admin"/);
+  const staffPage = (await agent.get('/agent')).text;
+  assert.match(staffPage, /class="agent-space agent-space-admin" href="\/admin">Espace Administration</);
+  assert.match(staffPage, /class="agent-space agent-space-command" href="\/commandement">Espace Commandement</);
 });
 
 test('bornes de lecture : égalité Sergeant I, staff Admin sur Sécurité Intérieure', async () => {

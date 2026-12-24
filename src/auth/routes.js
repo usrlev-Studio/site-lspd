@@ -8,7 +8,6 @@ import { setFlash } from './flash.js';
 import { toEmail } from './login-id.js';
 import { logAudit } from '../models/audit.js';
 import { suggest2fa } from '../authz/middleware.js';
-import { markWelcome } from './welcome.js';
 
 const GENERIC_ERROR = 'Identifiants invalides.';
 const GENERIC_2FA_ERROR = 'Code invalide.';
@@ -63,7 +62,6 @@ export function authRoutes({ loginLimiter, twoFactorLimiter, pageLimiter }) {
       startSession(req, res, { userId: user.id, state: needs2fa ? 'pending_2fa' : 'authenticated' });
       logAudit(db, { actorId: user.id, action: 'auth.login', ip: req.ip });
       if (needs2fa) return res.redirect('/connexion/2fa');
-      markWelcome(req, res);
       return res.redirect(suggest2fa(sessionUser) ? '/compte/2fa/activer' : '/agent');
     } catch (err) {
       return next(err);
@@ -90,7 +88,6 @@ export function authRoutes({ loginLimiter, twoFactorLimiter, pageLimiter }) {
       }
       startSession(req, res, { userId: user.id, state: 'authenticated' });
       logAudit(db, { actorId: user.id, action: 'auth.2fa', ip: req.ip });
-      markWelcome(req, res);
       return res.redirect('/agent');
     } catch (err) {
       return next(err);

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr"<% if (locals.welcome) { %> data-welcome<% } %>>
+<html lang="fr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,10 +7,11 @@
   <link rel="icon" href="/img/logo-lspd.webp" type="image/webp">
   <link rel="preload" href="/fonts/archivo-variable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="<%= asset('/css/app.css') %>">
+  <script src="<%= asset('/js/page-transition.js') %>"></script>
 </head>
 <body>
-<% if (locals.welcome) { %>  <div class="welcome-edge" aria-hidden="true"></div>
-<% } %><% if (locals.modal) { %>  <div class="page-behind-modal" inert>
+  <div class="page-edge" aria-hidden="true"></div>
+<% if (locals.modal) { %>  <div class="page-behind-modal" inert>
 <% } %>  <%- include('partials/header') %>
   <main class="<%= locals.wide ? 'home' : 'container' %>">
 <% if (locals.flash) { %>    <p class="flash flash-<%= flash.type %>" role="<%= flash.type === 'error' ? 'alert' : 'status' %>"><%= flash.text %></p>

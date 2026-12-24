@@ -63,7 +63,10 @@ test('la police du site est servie localement (aucune ressource externe)', async
 test('les vues ne contiennent ni script inline ni style inline', async () => {
   const { app } = makeApp();
   const { text } = await request(app).get('/');
-  assert.doesNotMatch(text, /<script/i);
+  // Seuls des fichiers du site, sans contenu entre les balises (la CSP refuserait tout script inline).
+  const scripts = text.match(/<script\b[^>]*>[\s\S]*?<\/script>/gi) ?? [];
+  assert.equal(scripts.length, (text.match(/<script\b/gi) ?? []).length);
+  for (const tag of scripts) assert.match(tag, /^<script src="\/js\/[\w-]+\.js\?v=[0-9a-f]{10}"( defer)?><\/script>$/);
   assert.doesNotMatch(text, /\sstyle=/i);
   assert.doesNotMatch(text, /\son\w+=/i);
 });

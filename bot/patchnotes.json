@@ -76,8 +76,7 @@
     "date": "2026-12-23",
     "title": "Nouvelle page de connexion",
     "items": [
-      "La page de connexion est refaite : la photo du commissariat à gauche, le formulaire à droite.",
-      "Juste après la connexion, l'espace agent apparaît avec un balayage de droite à gauche."
+      "La page de connexion est refaite : la photo du commissariat à gauche, le formulaire à droite."
     ]
   },
   {
@@ -88,6 +87,17 @@
       "Un nouvel espace, le Commandement, réunit les outils de gestion des gradés : comptes, absences (demandes et planning), annonces, documents, DEFCON et journal. Il apparaît dans « Mon espace » dès que votre grade a au moins une permission.",
       "L'Administration est désormais réservée au staff : elle sert à gérer les grades et leurs permissions.",
       "L'espace agent ne garde que ce qui sert à tous : hiérarchie, documents, annonces, vos absences et votre compte."
+    ]
+  },
+  {
+    "id": "2026-12-24",
+    "date": "2026-12-24",
+    "title": "Espace agent et navigation",
+    "items": [
+      "L'espace agent prend la photo du commissariat en fond, avec deux boutons : « Espace Administration » (orange, staff) et « Espace Commandement » (jaune, gradés). « Mon compte » se trouve sous votre carte d'agent.",
+      "Chaque changement de page se fait par un balayage de droite à gauche ; un retour en arrière balaie de gauche à droite.",
+      "Le menu « Mon espace » affiche Administration en orange et Commandement en jaune, et se referme quand on clique ailleurs ou avec Échap.",
+      "Le bandeau DEFCON en haut du site ne s'arrête plus quand on passe la souris dessus."
     ]
   }
 ]

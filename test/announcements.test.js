@@ -157,8 +157,8 @@ test('staff : le Commandement liste Annonces, liens Administration et Commandeme
   const dash = await agent.get('/commandement');
   assert.equal(dash.status, 200);
   assert.match(dash.text, /href="\/commandement\/annonces"/);
-  assert.match(dash.text, /class="nav-menu-admin" href="\/admin"/);
-  assert.match(dash.text, /class="nav-menu-admin" href="\/commandement"/);
+  assert.match(dash.text, /class="nav-menu-band nav-menu-admin" href="\/admin"/);
+  assert.match(dash.text, /class="nav-menu-band nav-menu-command" href="\/commandement"/);
 });
 
 test('gradé avec une permission : lien Commandement sans Administration ; agent sans permission : aucun des deux', async () => {

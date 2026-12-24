@@ -18,7 +18,7 @@ async function loginLocation(app, user) {
   const agent = request.agent(app);
   const page = await agent.get('/connexion');
   const res = await agent.post('/connexion').type('form').send({ _csrf: csrfFrom(page), email: user.email, password: user.password });
-  return { agent, location: res.headers.location };
+  return { agent, location: res.headers.location, cookies: String(res.headers['set-cookie'] ?? '') };
 }
 
 test('staff sans 2FA : activation proposée à la connexion, sans obligation', async () => {
@@ -90,35 +90,26 @@ test('gradé avec une permission du Commandement sans 2FA : activation proposée
   assert.equal((await loginLocation(app, await createTestUser(db, { rankName: 'Sergeant I' }))).location, '/compte/2fa/activer');
 });
 
-test('balayage d\'arrivée : joué une seule fois après la connexion, jamais sur une visite normale', async () => {
-  const { app, db, config } = makeApp();
+test('balayage : présent sur toutes les pages, sens inversé au retour (publiques, agent, fenêtre 2FA), sans cookie marqueur', async () => {
+  const { app, db } = makeApp();
+  const edge = /<div class="page-edge" aria-hidden="true"><\/div>/;
+  for (const path of ['/', '/connexion', '/actualites']) {
+    const page = (await request(app).get(path)).text;
+    assert.match(page, edge, path);
+    // Sens du balayage (retour en arrière) : script chargé dans <head>, sans defer, avant le premier affichage.
+    assert.match(page, /<script src="\/js\/page-transition\.js\?v=[0-9a-f]{10}"><\/script>\n<\/head>/, path);
+  }
   const { agent } = await loginLocation(app, await createTestUser(db));
-  const first = await agent.get('/agent');
-  assert.match(first.text, /<html lang="fr" data-welcome>/);
-  assert.match(first.text, /<div class="welcome-edge" aria-hidden="true"><\/div>/);
-  assert.match(first.headers['set-cookie'].join(';'), /lspd_welcome=;/);
-  assert.doesNotMatch((await agent.get('/agent')).text, /data-welcome/);
-  // Échec de connexion : pas de marqueur.
-  const failed = request.agent(app);
-  const page = await failed.get('/connexion');
-  const bad = await failed.post('/connexion').type('form').send({ _csrf: csrfFrom(page), email: 'x@lspd.gov', password: 'faux' });
-  assert.equal(bad.status, 401);
-  assert.doesNotMatch(String(bad.headers['set-cookie'] ?? ''), /lspd_welcome/);
-  // Avec 2FA : marqueur posé seulement après le second facteur.
-  const u = await createTestUser(db);
-  const secret = enrollTotp(db, config, u.id);
-  const twofa = request.agent(app);
-  const p2 = await twofa.get('/connexion');
-  const step1 = await twofa.post('/connexion').type('form').send({ _csrf: csrfFrom(p2), email: u.email, password: u.password });
-  assert.doesNotMatch(String(step1.headers['set-cookie']), /lspd_welcome/);
-  await postForm(twofa, '/connexion/2fa', '/connexion/2fa', { code: totpCode(secret) });
-  assert.match((await twofa.get('/agent')).text, /data-welcome/);
-  // Activation 2FA proposée à la connexion : balayage sous la fenêtre, une seule fois.
+  for (const path of ['/agent', '/agent/hierarchie', '/agent/documents', '/compte']) {
+    const page = await agent.get(path);
+    assert.match(page.text, edge, path);
+    assert.doesNotMatch(page.text, /data-welcome/, path);
+  }
   const admin = await loginLocation(app, await createTestUser(db, { staff_role: 'admin' }));
   assert.equal(admin.location, '/compte/2fa/activer');
-  assert.match((await admin.agent.get('/compte/2fa/activer')).text, /data-welcome/);
-  assert.doesNotMatch((await admin.agent.get('/compte/2fa/activer')).text, /data-welcome/);
-  assert.doesNotMatch((await admin.agent.get('/agent')).text, /data-welcome/);
+  assert.match((await admin.agent.get('/compte/2fa/activer')).text, edge);
+  assert.match(admin.cookies, /lspd_sid=/);
+  assert.doesNotMatch(admin.cookies, /lspd_welcome/);
 });
 
 test('activation 2FA : QR, mauvais code gardé en attente, bon code → codes de secours, accès rendu', async () => {
