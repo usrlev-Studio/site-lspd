@@ -99,5 +99,13 @@
       "Le menu « Mon espace » affiche Administration en orange et Commandement en jaune, et se referme quand on clique ailleurs ou avec Échap.",
       "Le bandeau DEFCON en haut du site ne s'arrête plus quand on passe la souris dessus."
     ]
+  },
+  {
+    "id": "2026-12-24-2",
+    "date": "2026-12-24",
+    "title": "Balayage entre les pages",
+    "items": [
+      "Plus de balayage quand on clique vers la page où l'on est déjà (par exemple « Accueil » depuis l'accueil) : la page se recharge directement."
+    ]
   }
 ]

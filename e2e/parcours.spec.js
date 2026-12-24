@@ -124,6 +124,36 @@ test('visiteur : accueil, encart Actualités puis détail d\'une annonce publiqu
   await expect(page.getByText('Le LSPD recrute de nouveaux cadets.')).toBeVisible();
 });
 
+test('balayage : aucun vers la page où l\'on est déjà, sinon dans le sens de la navigation', async ({ page }) => {
+  // Note chaque affichage de page : sans transition, transition sautée, ou balayage avec ses types (« back »).
+  await page.addInitScript(() => {
+    addEventListener('pagereveal', (event) => {
+      const note = (value) => sessionStorage.setItem('vt', JSON.stringify([...JSON.parse(sessionStorage.getItem('vt') ?? '[]'), value]));
+      if (!event.viewTransition) return note('aucune');
+      event.viewTransition.ready.then(() => note([...event.viewTransition.types].join(',') || 'balayage'), () => note('sautée'));
+    });
+  });
+  const reveals = async (count) => {
+    await page.waitForFunction((n) => JSON.parse(sessionStorage.getItem('vt') ?? '[]').length === n, count);
+    await settle(page);
+    return page.evaluate(() => JSON.parse(sessionStorage.getItem('vt')));
+  };
+  const nav = (name) => page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link', { name, exact: true });
+  await page.goto('/');
+  await reveals(1);
+  await nav('Accueil').click();
+  await reveals(2);
+  await nav('Recrutement').click(); // ancre sur la même page : pas de rechargement
+  await nav('Accueil').click(); // « /#recrutement » → « / » : rechargement de la même page
+  await reveals(3);
+  await nav('Actualités').click();
+  await reveals(4);
+  await nav('Actualités').click();
+  await reveals(5);
+  await page.goBack();
+  expect(await reveals(6)).toEqual(['aucune', 'sautée', 'sautée', 'balayage', 'sautée', 'back']);
+});
+
 test('Sergeant : première connexion, mot de passe changé, hiérarchie, documents, ni Administration ni Commandement', async ({ page }) => {
   await login(page, SERGEANT.login, state.tempPassword);
   await expect(page).toHaveURL(/\/compte\/mot-de-passe$/);
